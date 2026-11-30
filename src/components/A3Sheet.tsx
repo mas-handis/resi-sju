@@ -14,20 +14,21 @@ interface A3SheetProps {
   onSelectSlot?: (id: string) => void;
 }
 
-export const A3Sheet = React.forwardRef<HTMLDivElement, A3SheetProps>(
-  (
-    {
-      items,
-      sender,
-      showCutLines,
-      isExport = false,
-      pageNumber = 1,
-      startIndex = 0,
-      activeResiId,
-      onSelectSlot,
-    },
-    ref
-  ) => {
+export const A3Sheet = React.memo(
+  React.forwardRef<HTMLDivElement, A3SheetProps>(
+    (
+      {
+        items,
+        sender,
+        showCutLines,
+        isExport = false,
+        pageNumber = 1,
+        startIndex = 0,
+        activeResiId,
+        onSelectSlot,
+      },
+      ref
+    ) => {
     // ~7.5mm left/right margins ≈ 28px; ~6mm top/bottom margins ≈ 22px on A4
     const horizontalMarginPx = 28;
     const verticalMarginPx = 22;
@@ -183,6 +184,7 @@ export const A3Sheet = React.forwardRef<HTMLDivElement, A3SheetProps>(
       </div>
     );
   }
+)
 );
 
 A3Sheet.displayName = 'A3Sheet';

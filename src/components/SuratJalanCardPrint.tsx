@@ -12,7 +12,7 @@ interface SuratJalanCardPrintProps {
   copyRole: 'copy' | 'original';
 }
 
-export const SuratJalanCardPrint: React.FC<SuratJalanCardPrintProps> = ({
+export const SuratJalanCardPrint: React.FC<SuratJalanCardPrintProps> = React.memo(({
   data,
   sender,
   copyRole,
@@ -694,4 +694,4 @@ export const SuratJalanCardPrint: React.FC<SuratJalanCardPrintProps> = ({
       </div>
     </div>
   );
-};
+});

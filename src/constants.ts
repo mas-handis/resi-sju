@@ -6,6 +6,7 @@ import {
   SenderPresetId,
   SuratJalanData,
 } from './types';
+import { generateSafeId } from './utils/safeId';
 
 export const A4_WIDTH_MM = 210;
 export const A4_HEIGHT_MM = 297;
@@ -136,7 +137,7 @@ export const DEFAULT_SENDER_HEADER: SenderHeader = SENDER_PRESETS.sm;
 
 export function createEmptyResi(): ResiItem {
   return {
-    id: crypto.randomUUID(),
+    id: generateSafeId(),
     kepada: '',
     noHp: '',
     namaBarang: '',
@@ -160,7 +161,7 @@ export function paginateResiList(items: ResiItem[]): ResiItem[][] {
 export function createSampleResiList(): ResiItem[] {
   return [
     {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       kepada:
         'TK ABA Kauman Yogyakarta\nJl. Kauman GM I/163, Ngupasan, Kec. Gondomanan, Kota Yogyakarta, DI Yogyakarta 55122',
       noHp: '0812-2780-1919',
@@ -169,7 +170,7 @@ export function createSampleResiList(): ResiItem[] {
       colorId: 'kelompok_a',
       extraRows: [
         {
-          id: crypto.randomUUID(),
+          id: generateSafeId(),
           colorId: 'kelompok_b',
           namaBarang: 'BUKU PAKET KELOMPOK B SEMESTER GENAP',
           qty: '15',
@@ -179,7 +180,7 @@ export function createSampleResiList(): ResiItem[] {
       koliKe: '1',
     },
     {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       kepada:
         "TK ABA Pa'baeng Baeng Makassar\nJl. Sultan Alauddin No. 12, Tamalate, Kota Makassar, Sulawesi Selatan",
       noHp: '0812-4567-8901',
@@ -191,7 +192,7 @@ export function createSampleResiList(): ResiItem[] {
       koliKe: '11',
     },
     {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       kepada:
         'TK ABA 24 Malang\nJl. Galunggung No. 57, Gading Kasri, Kec. Klojen, Kota Malang, Jawa Timur 65115',
       noHp: '0813-3456-7824',
@@ -203,7 +204,7 @@ export function createSampleResiList(): ResiItem[] {
       koliKe: '5',
     },
     {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       kepada:
         'TK ABA 01 Surakarta\nJl. RM Said No. 136, Punggawan, Kec. Banjarsari, Kota Surakarta, Jawa Tengah 57132',
       noHp: '0856-4712-3301',
@@ -212,13 +213,13 @@ export function createSampleResiList(): ResiItem[] {
       colorId: 'tanpa_kelompok',
       extraRows: [
         {
-          id: crypto.randomUUID(),
+          id: generateSafeId(),
           colorId: 'kelompok_a',
           namaBarang: 'LKS KELOMPOK A',
           qty: '10',
         },
         {
-          id: crypto.randomUUID(),
+          id: generateSafeId(),
           colorId: 'kelompok_kb',
           namaBarang: 'ALAT PERAGA KB',
           qty: '6',
@@ -272,7 +273,7 @@ export function formatShortDateId(date = new Date()): string {
 
 export function createEmptySuratJalan(presetId: SenderPresetId = 'sm'): SuratJalanData {
   return {
-    id: crypto.randomUUID(),
+    id: generateSafeId(),
     nomor: presetId === 'sju' ? '01/SJU/AKBAR/X/2026' : '15/SM/MAP/2026',
     tanggal: formatShortDateId(),
     pengirim: '',
@@ -281,14 +282,14 @@ export function createEmptySuratJalan(presetId: SenderPresetId = 'sm'): SuratJal
     telepon: '',
     rows: [
       {
-        id: crypto.randomUUID(),
+        id: generateSafeId(),
         namaBarang: '',
         qty: '',
         jumlahKoli: '',
         keterangan: '',
       },
       {
-        id: crypto.randomUUID(),
+        id: generateSafeId(),
         namaBarang: '',
         qty: '',
         jumlahKoli: '',
@@ -307,7 +308,7 @@ export function createEmptySuratJalan(presetId: SenderPresetId = 'sm'): SuratJal
 export function createSampleSuratJalan(presetId: SenderPresetId): SuratJalanData {
   if (presetId === 'sju') {
     return {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       nomor: '01/SJU/AKBAR/X/2026',
       tanggal: formatShortDateId(),
       pengirim: '',
@@ -317,14 +318,14 @@ export function createSampleSuratJalan(presetId: SenderPresetId): SuratJalanData
       telepon: '0852 5953 7200',
       rows: [
         {
-          id: crypto.randomUUID(),
+          id: generateSafeId(),
           namaBarang: 'AKBAR 2 BUKU KEL A',
           qty: '1.806',
           jumlahKoli: '18',
           keterangan: '16 KOLI @ 100',
         },
         {
-          id: crypto.randomUUID(),
+          id: generateSafeId(),
           namaBarang: 'AKBAR 2 BUKU KEL B',
           qty: '1.534',
           jumlahKoli: '15',
@@ -341,7 +342,7 @@ export function createSampleSuratJalan(presetId: SenderPresetId): SuratJalanData
   }
 
   return {
-    id: crypto.randomUUID(),
+    id: generateSafeId(),
     nomor: '15/SM/MAP/2026',
     tanggal: formatShortDateId(),
     pengirim: '',
@@ -351,14 +352,14 @@ export function createSampleSuratJalan(presetId: SenderPresetId): SuratJalanData
     telepon: '0813-5513-1385',
     rows: [
       {
-        id: crypto.randomUUID(),
+        id: generateSafeId(),
         namaBarang: 'MAP RAPORT LAMA KARTON',
         qty: '6.800',
         jumlahKoli: '62',
         keterangan: '61 KOLI @ 110 PCS\n1 KOLI @ 90 PCS',
       },
       {
-        id: crypto.randomUUID(),
+        id: generateSafeId(),
         namaBarang: '',
         qty: '',
         jumlahKoli: '',

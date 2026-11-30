@@ -19,13 +19,9 @@ import {
 } from '../constants';
 import { ResiItem, SenderHeader, SenderPresetId } from '../types';
 
-export function buildTimestamp(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
-    now.getHours()
-  )}${pad(now.getMinutes())}`;
-}
+import { buildTimestamp } from './dateTime';
+
+export { buildTimestamp };
 
 function getFilePrefix(presetId: SenderPresetId): string {
   return presetId === 'sju' ? 'resi-sju-A4' : 'resi-suara-muhammadiyah-A4';

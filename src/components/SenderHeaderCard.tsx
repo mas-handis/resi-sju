@@ -41,7 +41,7 @@ export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-emerald-200/80 bg-white/75 dark:border-white/15 dark:bg-white/[0.07] backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)] overflow-hidden">
+    <div className="rounded-2xl border border-emerald-200/80 bg-white/95 dark:border-white/15 dark:bg-[#0E2019] shadow-[0_8px_24px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)] overflow-hidden">
       <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-emerald-500/15 to-orange-500/10 dark:from-emerald-500/20 dark:to-orange-500/15 border-b border-emerald-200/70 dark:border-white/10">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-xs">

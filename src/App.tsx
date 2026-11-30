@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   BookUser,
   CheckCircle2,
@@ -19,14 +20,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { A3Sheet } from './components/A3Sheet';
-import { CloudHubModal, CloudHubTab } from './components/CloudHubModal';
-import { DatabaseDashboard } from './components/DatabaseDashboard';
+import type { CloudHubTab } from './components/CloudHubModal';
 import { PreviewPane } from './components/PreviewPane';
 import { ResiFormCard } from './components/ResiFormCard';
 import { SenderHeaderCard } from './components/SenderHeaderCard';
 import { SuratJalanForm } from './components/SuratJalanForm';
 import { SuratJalanPreviewPane } from './components/SuratJalanPreviewPane';
 import { SuratJalanSheet } from './components/SuratJalanSheet';
+import { generateSafeId } from './utils/safeId';
 import {
   createEmptyResi,
   createEmptySuratJalan,
@@ -61,9 +62,35 @@ import {
   SuratJalanData,
 } from './types';
 import { isAdminAuthenticated } from './utils/adminAuth';
-import { downloadResiExcel, downloadSuratJalanExcel } from './utils/exportExcel';
-import { downloadA4Pdf } from './utils/exportSheet';
-import { downloadSuratJalanPdf } from './utils/exportSuratJalanPdf';
+
+const CloudHubModal = lazy(() =>
+  import('./components/CloudHubModal').then((m) => ({ default: m.CloudHubModal }))
+);
+const DatabaseDashboard = lazy(() =>
+  import('./components/DatabaseDashboard').then((m) => ({ default: m.DatabaseDashboard }))
+);
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return true;
+    }
+    return window.matchMedia('(min-width: 1024px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
 
 interface ToastState {
   message: string;
@@ -108,6 +135,8 @@ export function App() {
   const [isSavingCloud, setIsSavingCloud] = useState(false);
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => isAdminAuthenticated());
+  const isDesktop = useIsDesktop();
+  const [isPrinting, setIsPrinting] = useState(false);
   const [isDatabaseRoute, setIsDatabaseRoute] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return (
@@ -257,8 +286,8 @@ export function App() {
 
     const duplicated: ResiItem = {
       ...source,
-      id: crypto.randomUUID(),
-      extraRows: source.extraRows?.map((r) => ({ ...r, id: crypto.randomUUID() })),
+      id: generateSafeId(),
+      extraRows: source.extraRows?.map((r) => ({ ...r, id: generateSafeId() })),
     };
 
     setResiList((prev) => {
@@ -291,11 +320,11 @@ export function App() {
 
     const generated: ResiItem[] = Array.from({ length: clampedCount }, (_, idx) => ({
       ...source,
-      id: idx === 0 ? source.id : crypto.randomUUID(),
+      id: idx === 0 ? source.id : generateSafeId(),
       extraRows:
         idx === 0
           ? source.extraRows
-          : source.extraRows?.map((r) => ({ ...r, id: crypto.randomUUID() })),
+          : source.extraRows?.map((r) => ({ ...r, id: generateSafeId() })),
       koliKe: String(idx + 1),
       dari: `${clampedCount} KOLI`,
     }));
@@ -403,8 +432,8 @@ export function App() {
     if (!source) return;
     const duplicated: SuratJalanData = {
       ...source,
-      id: crypto.randomUUID(),
-      rows: source.rows.map((r) => ({ ...r, id: crypto.randomUUID() })),
+      id: generateSafeId(),
+      rows: source.rows.map((r) => ({ ...r, id: generateSafeId() })),
     };
     setSuratJalanList((prev) => {
       const next = [...prev];
@@ -481,7 +510,7 @@ export function App() {
           alamat: alamat || sj.alamat,
           telepon: first.noHp.trim() || sj.telepon,
           rows: bottomRows.map((row, rowIdx) => ({
-            id: crypto.randomUUID(),
+            id: generateSafeId(),
             namaBarang: row.namaBarang,
             qty: row.qty,
             jumlahKoli: rowIdx === 0 ? defaultKoli : '',
@@ -624,8 +653,24 @@ export function App() {
     }
   };
 
+  useEffect(() => {
+    const onBeforePrint = () => {
+      flushSync(() => setIsPrinting(true));
+    };
+    const onAfterPrint = () => {
+      setIsPrinting(false);
+    };
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
+    };
+  }, []);
+
   const handlePrint = () => {
     void saveCurrentShipment('print');
+    flushSync(() => setIsPrinting(true));
     window.print();
   };
 
@@ -637,16 +682,20 @@ export function App() {
         console.error('Auto-save before export failed:', err);
       });
       let result: string;
-      if (appMode === 'surat_jalan') {
-        result =
-          type === 'pdf'
-            ? await downloadSuratJalanPdf(suratJalanList, sjSender, showCutLines)
-            : downloadSuratJalanExcel(suratJalanList, sjSender);
+      if (type === 'pdf') {
+        if (appMode === 'surat_jalan') {
+          const { downloadSuratJalanPdf } = await import('./utils/exportSuratJalanPdf');
+          result = await downloadSuratJalanPdf(suratJalanList, sjSender, showCutLines);
+        } else {
+          const { downloadA4Pdf } = await import('./utils/exportSheet');
+          result = await downloadA4Pdf(resiList, sender, showCutLines);
+        }
       } else {
+        const excelMod = await import('./utils/exportExcel');
         result =
-          type === 'pdf'
-            ? await downloadA4Pdf(resiList, sender, showCutLines)
-            : downloadResiExcel(resiList, sender);
+          appMode === 'surat_jalan'
+            ? excelMod.downloadSuratJalanExcel(suratJalanList, sjSender)
+            : excelMod.downloadResiExcel(resiList, sender);
       }
       await savePromise;
       showToast(`Berhasil mengunduh ${result}`);
@@ -694,40 +743,50 @@ export function App() {
 
   if (isDatabaseRoute) {
     return (
-      <DatabaseDashboard
-        themeMode={themeMode}
-        onToggleTheme={() => setThemeMode((t) => (t === 'dark' ? 'light' : 'dark'))}
-        isAdmin={isAdmin}
-        onAdminAuthChange={setIsAdmin}
-        recipients={savedRecipients}
-        items={savedItems}
-        history={shipmentHistory}
-        isSyncing={isSyncingCloud}
-        isCloudConnected={isCloudConnected}
-        onRefresh={syncSharedDatabase}
-        onDeleteRecipient={handleAdminDeleteRecipient}
-        onDeleteItem={handleAdminDeleteItem}
-        onDeleteRecord={handleAdminDeleteRecord}
-        onBackToApp={navigateBackHome}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#F3F8F5] dark:bg-[#08130F] text-emerald-700 dark:text-emerald-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-[#0D1E18] px-4 py-2 text-xs font-bold shadow-sm">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Memuat Dashboard Database...
+            </div>
+          </div>
+        }
+      >
+        <DatabaseDashboard
+          themeMode={themeMode}
+          onToggleTheme={() => setThemeMode((t) => (t === 'dark' ? 'light' : 'dark'))}
+          isAdmin={isAdmin}
+          onAdminAuthChange={setIsAdmin}
+          recipients={savedRecipients}
+          items={savedItems}
+          history={shipmentHistory}
+          isSyncing={isSyncingCloud}
+          isCloudConnected={isCloudConnected}
+          onRefresh={syncSharedDatabase}
+          onDeleteRecipient={handleAdminDeleteRecipient}
+          onDeleteItem={handleAdminDeleteItem}
+          onDeleteRecord={handleAdminDeleteRecord}
+          onBackToApp={navigateBackHome}
+        />
+      </Suspense>
     );
   }
 
+  const shouldRenderPreview = isDesktop || mobileTab === 'preview';
+
   return (
     <>
-      <div className="no-print relative min-h-screen lg:h-screen flex flex-col bg-[#F3F8F5] dark:bg-[#08130F] text-slate-900 dark:text-slate-100 overflow-x-hidden transition-colors">
-        {/* Ambient Green & Orange Glows for Glassmorphism */}
+      <div className="no-print relative min-h-screen lg:h-screen flex flex-col bg-[#F3F8F5] dark:bg-[#08130F] text-slate-900 dark:text-slate-100 overflow-x-clip transition-colors">
+        {/* Zero-GPU-blur Ambient Green & Orange Glows */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 overflow-hidden z-0"
-        >
-          <div className="absolute -top-28 -left-24 h-96 w-96 rounded-full bg-emerald-400/30 dark:bg-emerald-500/25 blur-[110px]" />
-          <div className="absolute top-1/3 left-1/3 h-80 w-80 rounded-full bg-orange-300/25 dark:bg-orange-500/15 blur-[120px]" />
-          <div className="absolute -bottom-28 -right-20 h-96 w-96 rounded-full bg-orange-400/30 dark:bg-orange-500/25 blur-[115px]" />
-        </div>
+          className="pointer-events-none fixed inset-0 z-0 ambient-emerald-orange"
+        />
 
-        {/* Top Application Header — Glassmorphism (Light & Dark, Hijau & Oranye) */}
-        <header className="sticky top-0 z-30 bg-white/75 dark:bg-[#0D1E18]/75 backdrop-blur-xl border-b border-emerald-200/80 dark:border-white/15 text-slate-900 dark:text-white shadow-[0_8px_32px_rgba(11,110,79,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)] px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        {/* Top Application Header — Lightweight Glass Surface */}
+        <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0D1E18]/95 lg:bg-white/85 lg:dark:bg-[#0D1E18]/85 lg:backdrop-blur-md border-b border-emerald-200/80 dark:border-white/15 text-slate-900 dark:text-white shadow-[0_8px_24px_rgba(11,110,79,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)] px-4 lg:px-6 pt-2.5 pb-2 lg:py-2.5 space-y-2 lg:space-y-0">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-orange-500 text-white flex items-center justify-center flex-shrink-0 shadow-[0_4px_14px_rgba(249,115,22,0.35)]">
               {appMode === 'surat_jalan' ? (
@@ -749,7 +808,7 @@ export function App() {
           {/* Mode Switcher: Resi vs Surat Jalan (Sliding Glass Pill) */}
           <div
             ref={modeTabListRef}
-            className="relative order-3 sm:order-2 w-full sm:w-auto flex items-center rounded-full bg-emerald-100/80 dark:bg-white/[0.07] backdrop-blur-md p-1 border border-emerald-200/80 dark:border-white/15"
+            className="relative order-3 sm:order-2 w-full sm:w-auto flex items-center rounded-full bg-emerald-100/85 dark:bg-white/[0.08] p-1 border border-emerald-200/80 dark:border-white/15"
             role="tablist"
             aria-label="Pilih Jenis Dokumen"
           >
@@ -802,7 +861,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setThemeMode((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.08] backdrop-blur-md px-2.5 py-2 text-xs font-bold text-emerald-900 dark:text-amber-200 hover:bg-white dark:hover:bg-white/20 transition-colors shadow-xs"
+              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-2.5 py-2 text-xs font-bold text-emerald-900 dark:text-amber-200 hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors shadow-xs"
               title={themeMode === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
               aria-label="Ganti tema gelap atau terang"
             >
@@ -826,7 +885,7 @@ export function App() {
                 setCloudModalOpen(true);
                 void syncSharedDatabase();
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.08] backdrop-blur-md px-3 py-2 text-xs font-bold text-emerald-900 dark:text-white hover:bg-white dark:hover:bg-white/20 transition-colors shadow-xs whitespace-nowrap"
+              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-3 py-2 text-xs font-bold text-emerald-900 dark:text-white hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors shadow-xs whitespace-nowrap"
               title="Buka Riwayat Penggunaan & Buku Alamat"
             >
               <BookUser className="w-3.5 h-3.5 text-orange-600 dark:text-orange-300" />
@@ -840,7 +899,7 @@ export function App() {
               type="button"
               disabled={isSavingCloud}
               onClick={() => void handleSaveToDatabase()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 dark:border-emerald-400/40 bg-emerald-100/80 dark:bg-emerald-500/20 backdrop-blur-md px-3 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-500/35 disabled:opacity-50 transition-colors"
+              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-300 dark:border-emerald-400/40 bg-emerald-100/90 dark:bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-500/35 disabled:opacity-50 transition-colors"
               title="Simpan pengiriman ini ke Riwayat & perbarui rekomendasi alamat"
             >
               {isSavingCloud ? (
@@ -854,7 +913,7 @@ export function App() {
             <button
               type="button"
               onClick={handleLoadSample}
-              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-orange-300 dark:border-orange-400/40 bg-orange-100/90 dark:bg-orange-500/20 backdrop-blur-md px-3.5 py-2 text-xs font-bold text-orange-900 dark:text-orange-200 hover:bg-orange-200 dark:hover:bg-orange-500/35 dark:hover:text-white transition-colors"
+              className="touch-manipulation cursor-pointer hidden md:inline-flex items-center gap-1.5 rounded-full border border-orange-300 dark:border-orange-400/40 bg-orange-100/90 dark:bg-orange-500/20 px-3.5 py-2 text-xs font-bold text-orange-900 dark:text-orange-200 hover:bg-orange-200 dark:hover:bg-orange-500/35 dark:hover:text-white transition-colors"
               title="Isi formulir dengan contoh pengisian"
             >
               <Sparkles className="w-3.5 h-3.5 text-orange-600 dark:text-orange-300" />
@@ -864,7 +923,7 @@ export function App() {
             <button
               type="button"
               onClick={handleClearAll}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-white/15 bg-rose-50/90 dark:bg-white/[0.08] backdrop-blur-md px-3 py-2 text-xs font-semibold text-rose-700 dark:text-slate-200 hover:bg-rose-100 dark:hover:bg-rose-500/30 dark:hover:border-rose-400/40 dark:hover:text-white transition-colors"
+              className="touch-manipulation cursor-pointer hidden sm:inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-white/15 bg-rose-50 dark:bg-white/[0.08] px-3 py-2 text-xs font-semibold text-rose-700 dark:text-slate-200 hover:bg-rose-100 dark:hover:bg-rose-500/30 dark:hover:border-rose-400/40 dark:hover:text-white transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">Bersihkan Formulir</span>
@@ -874,7 +933,7 @@ export function App() {
             <button
               type="button"
               onClick={handlePrint}
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.08] backdrop-blur-md px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-white hover:bg-white dark:hover:bg-white/20 transition-colors"
+              className="touch-manipulation cursor-pointer hidden xl:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-white hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors"
               title="Cetak langsung ke printer kertas A4"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -885,7 +944,7 @@ export function App() {
               type="button"
               disabled={exportingType !== null}
               onClick={() => handleExport('excel')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 shadow-[0_4px_14px_rgba(16,185,129,0.35)] transition-all"
+              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 shadow-[0_4px_14px_rgba(16,185,129,0.35)] transition-all"
               title="Unduh rekap data ke file Excel (.xlsx)"
             >
               {exportingType === 'excel' ? (
@@ -901,7 +960,7 @@ export function App() {
               type="button"
               disabled={exportingType !== null}
               onClick={() => handleExport('pdf')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-extrabold text-white hover:from-orange-400 hover:to-amber-400 disabled:opacity-50 shadow-[0_4px_18px_rgba(249,115,22,0.45)] transition-all"
+              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-extrabold text-white hover:from-orange-400 hover:to-amber-400 disabled:opacity-50 shadow-[0_4px_18px_rgba(249,115,22,0.45)] transition-all"
             >
               {exportingType === 'pdf' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -912,57 +971,58 @@ export function App() {
               <span className="sm:hidden">PDF</span>
             </button>
           </div>
-        </header>
-
-        {/* Mobile Tab Switcher */}
-        <div className="lg:hidden sticky top-[61px] z-20 bg-white/80 dark:bg-[#0D1E18]/80 backdrop-blur-xl border-b border-emerald-200/70 dark:border-white/10 px-4 py-2">
-          <div className="grid grid-cols-2 gap-1.5 rounded-full bg-emerald-100/70 dark:bg-white/[0.07] p-1 border border-emerald-200/60 dark:border-white/10">
-            <button
-              type="button"
-              onClick={() => setMobileTab('form')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition-all ${
-                mobileTab === 'form'
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm'
-                  : 'text-emerald-900 dark:text-slate-300'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              {appMode === 'surat_jalan'
-                ? `Formulir (${suratJalanList.length} SJ)`
-                : `Formulir (${resiList.length} Resi)`}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab('preview')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition-all ${
-                mobileTab === 'preview'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
-                  : 'text-emerald-900 dark:text-slate-300'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              {appMode === 'surat_jalan'
-                ? `Pratinjau A4 (${suratJalanList.length})`
-                : `Pratinjau A4 (${pages.length})`}
-            </button>
           </div>
-        </div>
+
+          {/* Mobile Tab Switcher (embedded inside single sticky header so height never overlaps!) */}
+          <div className="lg:hidden">
+            <div className="grid grid-cols-2 gap-1.5 rounded-full bg-emerald-100/80 dark:bg-white/[0.07] p-1 border border-emerald-200/60 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => setMobileTab('form')}
+                className={`touch-manipulation cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition-colors ${
+                  mobileTab === 'form'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm'
+                    : 'text-emerald-900 dark:text-slate-300'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                {appMode === 'surat_jalan'
+                  ? `Formulir (${suratJalanList.length} SJ)`
+                  : `Formulir (${resiList.length} Resi)`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileTab('preview')}
+                className={`touch-manipulation cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition-colors ${
+                  mobileTab === 'preview'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                    : 'text-emerald-900 dark:text-slate-300'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                {appMode === 'surat_jalan'
+                  ? `Pratinjau A4 (${suratJalanList.length})`
+                  : `Pratinjau A4 (${pages.length})`}
+              </button>
+            </div>
+          </div>
+        </header>
 
         {/* Main Split-Screen Workspace */}
         <main className="relative z-10 flex-1 flex flex-col lg:flex-row lg:overflow-hidden">
-          {/* Left Panel: Cascading Glass Form */}
+          {/* Left Panel: Cascading Form */}
           <section
             className={`${
               mobileTab === 'form' ? 'flex' : 'hidden'
-            } lg:flex flex-col w-full lg:w-[460px] xl:w-[510px] lg:flex-shrink-0 bg-white/40 dark:bg-black/15 backdrop-blur-sm lg:border-r border-emerald-200/70 dark:border-white/10 lg:h-full overflow-x-hidden`}
+            } lg:flex flex-col w-full lg:w-[460px] xl:w-[510px] lg:flex-shrink-0 bg-white/45 dark:bg-black/15 lg:border-r border-emerald-200/70 dark:border-white/10 lg:h-full overflow-x-clip`}
           >
-            <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar p-4 sm:p-5 space-y-4 pb-24 lg:pb-8">
+            <div className="flex-1 overflow-y-auto overflow-x-clip custom-scrollbar p-4 sm:p-5 space-y-4 pb-24 lg:pb-8">
               {/* Mobile Quick Utilities */}
               <div className="flex sm:hidden items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={handleLoadSample}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 dark:border-orange-400/40 bg-orange-100/80 dark:bg-orange-500/20 backdrop-blur-md px-3 py-2 text-xs font-bold text-orange-900 dark:text-orange-200"
+                  className="touch-manipulation cursor-pointer flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 dark:border-orange-400/40 bg-orange-100/90 dark:bg-orange-500/20 px-3 py-2 text-xs font-bold text-orange-900 dark:text-orange-200"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-orange-600 dark:text-orange-300" />
                   Contoh Pengisian
@@ -970,7 +1030,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={handleClearAll}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-200 dark:border-rose-400/30 bg-rose-50/90 dark:bg-rose-500/20 backdrop-blur-md px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-200"
+                  className="touch-manipulation cursor-pointer flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-200 dark:border-rose-400/30 bg-rose-50 dark:bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-200"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Bersihkan
@@ -1039,7 +1099,7 @@ export function App() {
                       <button
                         type="button"
                         onClick={handleAddResi}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-400/60 dark:border-emerald-400/50 bg-emerald-50/80 dark:bg-emerald-500/10 backdrop-blur-md py-3 px-4 text-sm font-bold text-emerald-800 dark:text-emerald-200 hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 dark:hover:text-white transition-all"
+                        className="touch-manipulation cursor-pointer w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-400/60 dark:border-emerald-400/50 bg-emerald-50/90 dark:bg-emerald-500/10 py-3 px-4 text-sm font-bold text-emerald-800 dark:text-emerald-200 hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 dark:hover:text-white transition-all"
                       >
                         <Plus className="w-4 h-4" />
                         Tambah Resi Baru ({resiList.length} resi • {pages.length} Hal. A4)
@@ -1057,52 +1117,54 @@ export function App() {
             </div>
           </section>
 
-          {/* Right Panel: Sticky Multi-Page Live Preview A4 */}
+          {/* Right Panel: Sticky Multi-Page Live Preview A4 (skipped cleanly when hidden on mobile form tab) */}
           <section
             className={`${
               mobileTab === 'preview' ? 'flex' : 'hidden'
-            } lg:flex flex-1 flex-col min-w-0 h-[calc(100vh-116px)] lg:h-full overflow-hidden`}
+            } lg:flex flex-1 flex-col min-w-0 h-[calc(100vh-146px)] h-[calc(100dvh-146px)] lg:h-full overflow-hidden`}
           >
-            <div
-              key={`preview-mode-${appMode}`}
-              className={`flex-1 flex flex-col min-h-0 ${
-                hasSwitchedMode
-                  ? appMode === 'surat_jalan'
-                    ? 'animate-mode-from-right'
-                    : 'animate-mode-from-left'
-                  : ''
-              }`}
-            >
-              {appMode === 'surat_jalan' ? (
-                <SuratJalanPreviewPane
-                  items={suratJalanList}
-                  sender={sjSender}
-                  showCutLines={showCutLines}
-                  activeId={activeSjId}
-                  onToggleCutLines={() => setShowCutLines((v) => !v)}
-                  onSelectSheet={handleSelectSjSheet}
-                />
-              ) : (
-                <PreviewPane
-                  items={resiList}
-                  sender={sender}
-                  showCutLines={showCutLines}
-                  activeResiId={activeResiId}
-                  onToggleCutLines={() => setShowCutLines((v) => !v)}
-                  onSelectSlot={handleSelectSlot}
-                />
-              )}
-            </div>
+            {shouldRenderPreview && (
+              <div
+                key={`preview-mode-${appMode}`}
+                className={`flex-1 flex flex-col min-h-0 ${
+                  hasSwitchedMode
+                    ? appMode === 'surat_jalan'
+                      ? 'animate-mode-from-right'
+                      : 'animate-mode-from-left'
+                    : ''
+                }`}
+              >
+                {appMode === 'surat_jalan' ? (
+                  <SuratJalanPreviewPane
+                    items={suratJalanList}
+                    sender={sjSender}
+                    showCutLines={showCutLines}
+                    activeId={activeSjId}
+                    onToggleCutLines={() => setShowCutLines((v) => !v)}
+                    onSelectSheet={handleSelectSjSheet}
+                  />
+                ) : (
+                  <PreviewPane
+                    items={resiList}
+                    sender={sender}
+                    showCutLines={showCutLines}
+                    activeResiId={activeResiId}
+                    onToggleCutLines={() => setShowCutLines((v) => !v)}
+                    onSelectSlot={handleSelectSlot}
+                  />
+                )}
+              </div>
+            )}
           </section>
         </main>
 
         {/* Mobile Sticky Bottom Bar */}
         {mobileTab === 'form' && (
-          <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/85 dark:bg-[#0D1E18]/85 backdrop-blur-xl border-t border-emerald-200/70 dark:border-white/15 px-3 py-2.5 flex items-center gap-2 shadow-[0_-8px_24px_rgba(11,110,79,0.12)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.4)]">
+          <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 dark:bg-[#0D1E18]/95 border-t border-emerald-200/70 dark:border-white/15 px-3 py-2.5 flex items-center gap-2 shadow-[0_-8px_24px_rgba(11,110,79,0.12)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.4)]">
             <button
               type="button"
               onClick={() => setMobileTab('preview')}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/20 bg-emerald-50/90 dark:bg-white/10 py-2.5 px-2 text-xs font-bold text-emerald-900 dark:text-white"
+              className="touch-manipulation cursor-pointer flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/20 bg-emerald-50/90 dark:bg-white/10 py-2.5 px-2 text-xs font-bold text-emerald-900 dark:text-white"
             >
               <Eye className="w-4 h-4 flex-shrink-0" />
               <span>
@@ -1115,7 +1177,7 @@ export function App() {
               type="button"
               disabled={exportingType !== null}
               onClick={() => handleExport('excel')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 py-2.5 px-3 text-xs font-bold text-white disabled:opacity-50"
+              className="touch-manipulation cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 py-2.5 px-3 text-xs font-bold text-white disabled:opacity-50"
             >
               {exportingType === 'excel' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1128,7 +1190,7 @@ export function App() {
               type="button"
               disabled={exportingType !== null}
               onClick={() => handleExport('pdf')}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 py-2.5 px-2 text-xs font-bold text-white shadow-sm disabled:opacity-50"
+              className="touch-manipulation cursor-pointer flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 py-2.5 px-2 text-xs font-bold text-white shadow-sm disabled:opacity-50"
             >
               {exportingType === 'pdf' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1165,58 +1227,73 @@ export function App() {
         )}
       </div>
 
-      {/* Address Book & History Modal */}
-      <CloudHubModal
-        isOpen={cloudModalOpen}
-        initialTab={cloudInitialTab}
-        onClose={() => setCloudModalOpen(false)}
-        recipients={savedRecipients}
-        history={shipmentHistory}
-        appMode={appMode}
-        isAdmin={isAdmin}
-        onAdminAuthChange={setIsAdmin}
-        onOpenDatabaseDashboard={navigateToDatabase}
-        isSyncing={isSyncingCloud}
-        isCloudConnected={isCloudConnected}
-        onRefresh={syncSharedDatabase}
-        onSaveRecipientManual={async (input) => {
-          await recordRecipientUsage(input);
-          await syncSharedDatabase();
-          showToast(`Alamat "${input.recipientName}" disimpan ke Buku Alamat.`);
-        }}
-        onUseRecipient={handleUseSavedRecipient}
-        onDeleteRecipient={handleAdminDeleteRecipient}
-        onLoadRecord={handleLoadShipmentRecord}
-        onDeleteRecord={handleAdminDeleteRecord}
-      />
+      {/* Address Book & History Modal (code-split & mounted when open) */}
+      {cloudModalOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#0D1E18] px-4 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 shadow-lg">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Membuka Riwayat...
+              </div>
+            </div>
+          }
+        >
+          <CloudHubModal
+            isOpen={cloudModalOpen}
+            initialTab={cloudInitialTab}
+            onClose={() => setCloudModalOpen(false)}
+            recipients={savedRecipients}
+            history={shipmentHistory}
+            appMode={appMode}
+            isAdmin={isAdmin}
+            onAdminAuthChange={setIsAdmin}
+            onOpenDatabaseDashboard={navigateToDatabase}
+            isSyncing={isSyncingCloud}
+            isCloudConnected={isCloudConnected}
+            onRefresh={syncSharedDatabase}
+            onSaveRecipientManual={async (input) => {
+              await recordRecipientUsage(input);
+              await syncSharedDatabase();
+              showToast(`Alamat "${input.recipientName}" disimpan ke Buku Alamat.`);
+            }}
+            onUseRecipient={handleUseSavedRecipient}
+            onDeleteRecipient={handleAdminDeleteRecipient}
+            onLoadRecord={handleLoadShipmentRecord}
+            onDeleteRecord={handleAdminDeleteRecord}
+          />
+        </Suspense>
+      )}
 
-      {/* Off-screen Multi-Page Unscaled A4 Export Target + Native Print Surface */}
-      <div ref={exportRef} aria-hidden="true" className="print-only-sheet offscreen-print-sheet">
-        {appMode === 'surat_jalan' ? (
-          suratJalanList.map((sjItem) => (
-            <div key={`export-sj-${sjItem.id}`} className="print-page-wrapper">
-              <SuratJalanSheet
-                data={sjItem}
-                sender={sjSender}
-                showCutLines={showCutLines}
-              />
-            </div>
-          ))
-        ) : (
-          pages.map((pageItems, pageIdx) => (
-            <div key={`export-page-${pageIdx}`} className="print-page-wrapper">
-              <A3Sheet
-                items={pageItems}
-                sender={sender}
-                showCutLines={showCutLines}
-                isExport={true}
-                pageNumber={pageIdx + 1}
-                startIndex={pageIdx * RESI_PER_PAGE}
-              />
-            </div>
-          ))
-        )}
-      </div>
+      {/* Native Print Surface (mounted on desktop or while printing; skipped during mobile editing) */}
+      {(isDesktop || isPrinting) && (
+        <div ref={exportRef} aria-hidden="true" className="print-only-sheet offscreen-print-sheet">
+          {appMode === 'surat_jalan' ? (
+            suratJalanList.map((sjItem) => (
+              <div key={`export-sj-${sjItem.id}`} className="print-page-wrapper">
+                <SuratJalanSheet
+                  data={sjItem}
+                  sender={sjSender}
+                  showCutLines={showCutLines}
+                />
+              </div>
+            ))
+          ) : (
+            pages.map((pageItems, pageIdx) => (
+              <div key={`export-page-${pageIdx}`} className="print-page-wrapper">
+                <A3Sheet
+                  items={pageItems}
+                  sender={sender}
+                  showCutLines={showCutLines}
+                  isExport={true}
+                  pageNumber={pageIdx + 1}
+                  startIndex={pageIdx * RESI_PER_PAGE}
+                />
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </>
   );
 }

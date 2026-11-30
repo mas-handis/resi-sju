@@ -16,7 +16,15 @@ import {
   ShipmentRecord,
   SuratJalanData,
 } from '../types';
-import { buildTimestamp } from './exportSheet';
+import { buildTimestamp } from './dateTime';
+import {
+  ExportPeriodMode,
+  filterHistoryByPeriod,
+  INDONESIAN_MONTHS,
+} from './excelPeriod';
+
+export type { ExportPeriodMode };
+export { filterHistoryByPeriod, INDONESIAN_MONTHS };
 
 type CellStyle = XLSX.CellStyle;
 
@@ -609,23 +617,6 @@ export function downloadSuratJalanExcel(
   return filename;
 }
 
-export type ExportPeriodMode = 'month' | 'year';
-
-export const INDONESIAN_MONTHS = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-] as const;
-
 const DB_ACTION_LABELS: Record<ShipmentActionType, string> = {
   save: 'Disimpan',
   print: 'Dicetak',
@@ -686,24 +677,6 @@ function getUsageBadgeStyle(rowIndex: number): CellStyle {
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_THIN,
   };
-}
-
-/**
- * Filters shipment history by calendar month or full year in local time.
- */
-export function filterHistoryByPeriod(
-  history: ShipmentRecord[],
-  options: { mode: ExportPeriodMode; year: number; month: number }
-): ShipmentRecord[] {
-  return history.filter((rec) => {
-    const dt = new Date(rec.createdAt);
-    if (Number.isNaN(dt.getTime())) return false;
-    const recYear = dt.getFullYear();
-    const recMonth = dt.getMonth() + 1;
-    if (recYear !== options.year) return false;
-    if (options.mode === 'month' && recMonth !== options.month) return false;
-    return true;
-  });
 }
 
 function summarizeRecordItems(rec: ShipmentRecord): string {

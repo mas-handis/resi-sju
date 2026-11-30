@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookUser,
@@ -10,6 +10,7 @@ import {
   EyeOff,
   FileSpreadsheet,
   History,
+  Loader2,
   Lock,
   LogIn,
   LogOut,
@@ -34,11 +35,10 @@ import {
 } from '../types';
 import { ADMIN_USERNAME, loginAdmin, logoutAdmin } from '../utils/adminAuth';
 import {
-  downloadDatabaseReportExcel,
   ExportPeriodMode,
   filterHistoryByPeriod,
   INDONESIAN_MONTHS,
-} from '../utils/exportExcel';
+} from '../utils/excelPeriod';
 
 type DbTableTab = 'history' | 'recipients' | 'items';
 
@@ -99,10 +99,20 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
   const [exportMode, setExportMode] = useState<ExportPeriodMode>('month');
   const [exportMonth, setExportMonth] = useState<number>(() => now.getMonth() + 1);
   const [exportYear, setExportYear] = useState<number>(() => now.getFullYear());
+  const [downloadingExcel, setDownloadingExcel] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: 'success' | 'info';
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!detailRecord) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDetailRecord(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [detailRecord]);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>([new Date().getFullYear()]);
@@ -123,7 +133,8 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
     [history, exportMode, exportYear, exportMonth]
   );
 
-  const handleDownloadPeriodExcel = () => {
+  const handleDownloadPeriodExcel = async () => {
+    if (downloadingExcel) return;
     if (periodHistory.length === 0) {
       const label =
         exportMode === 'month'
@@ -136,18 +147,30 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
       return;
     }
 
-    const { filename, count } = downloadDatabaseReportExcel({
-      history,
-      recipients,
-      items,
-      mode: exportMode,
-      year: exportYear,
-      month: exportMonth,
-    });
-    setExportNotice({
-      type: 'success',
-      text: `Berhasil mengunduh ${filename} (${count} transaksi, 4 sheet lengkap & berwarna).`,
-    });
+    setDownloadingExcel(true);
+    try {
+      const { downloadDatabaseReportExcel } = await import('../utils/exportExcel');
+      const { filename, count } = downloadDatabaseReportExcel({
+        history,
+        recipients,
+        items,
+        mode: exportMode,
+        year: exportYear,
+        month: exportMonth,
+      });
+      setExportNotice({
+        type: 'success',
+        text: `Berhasil mengunduh ${filename} (${count} transaksi, 4 sheet lengkap & berwarna).`,
+      });
+    } catch (err) {
+      console.error('Excel export failed:', err);
+      setExportNotice({
+        type: 'info',
+        text: 'Gagal mengekspor Excel. Silakan muat ulang halaman dan coba lagi.',
+      });
+    } finally {
+      setDownloadingExcel(false);
+    }
   };
 
   const filteredHistory = useMemo(() => {
@@ -243,16 +266,12 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#F3F8F5] dark:bg-[#08130F] text-slate-900 dark:text-slate-100 overflow-x-hidden transition-colors">
-      {/* Ambient Green & Orange Glows for Glassmorphism */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-28 -left-24 h-96 w-96 rounded-full bg-emerald-400/30 dark:bg-emerald-500/25 blur-[110px]" />
-        <div className="absolute top-1/3 left-1/3 h-80 w-80 rounded-full bg-orange-300/25 dark:bg-orange-500/15 blur-[120px]" />
-        <div className="absolute -bottom-28 -right-20 h-96 w-96 rounded-full bg-orange-400/30 dark:bg-orange-500/25 blur-[115px]" />
-      </div>
+    <div className="relative min-h-screen flex flex-col bg-[#F3F8F5] dark:bg-[#08130F] text-slate-900 dark:text-slate-100 overflow-x-clip transition-colors">
+      {/* Zero-blur Ambient Green & Orange Glows */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 ambient-emerald-orange" />
 
       {/* Top Glass Header */}
-      <header className="sticky top-0 z-30 bg-white/75 dark:bg-[#0D1E18]/75 backdrop-blur-xl border-b border-emerald-200/80 dark:border-white/15 px-4 lg:px-6 py-3 flex items-center justify-between gap-3 shadow-[0_8px_32px_rgba(11,110,79,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0D1E18]/95 lg:bg-white/85 lg:dark:bg-[#0D1E18]/85 lg:backdrop-blur-md border-b border-emerald-200/80 dark:border-white/15 px-4 lg:px-6 py-3 flex items-center justify-between gap-3 shadow-[0_8px_24px_rgba(11,110,79,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)]">
         <div className="flex items-center gap-3 min-w-0">
           <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-orange-500 text-white flex items-center justify-center flex-shrink-0 shadow-[0_4px_14px_rgba(249,115,22,0.35)]">
             <Database className="w-4 h-4 stroke-[2.5]" />
@@ -271,11 +290,11 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.08] backdrop-blur-md px-2.5 py-2 text-xs font-bold text-emerald-900 dark:text-amber-200 hover:bg-white dark:hover:bg-white/20 transition-colors"
+            className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-2.5 py-2 text-xs font-bold text-emerald-900 dark:text-amber-200 hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors"
             title={themeMode === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
           >
             {themeMode === 'dark' ? (
@@ -291,7 +310,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                 type="button"
                 disabled={isSyncing}
                 onClick={() => void onRefresh()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.08] backdrop-blur-md px-3 py-2 text-xs font-bold text-emerald-900 dark:text-white hover:bg-white dark:hover:bg-white/20 disabled:opacity-50 transition-colors"
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-3 py-2 text-xs font-bold text-emerald-900 dark:text-white hover:bg-emerald-50 dark:hover:bg-white/20 disabled:opacity-50 transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">Muat Ulang</span>
@@ -300,7 +319,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-rose-400/30 bg-rose-50/90 dark:bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-500/30 transition-colors"
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-rose-400/30 bg-rose-50 dark:bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-500/30 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Keluar</span>
@@ -311,7 +330,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
           <button
             type="button"
             onClick={onBackToApp}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 transition-all shadow-xs"
+            className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 transition-all shadow-xs"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali</span>
@@ -322,10 +341,10 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
       {/* Main Content */}
       <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 flex flex-col">
         {!isAdmin ? (
-          <div className="flex-1 flex items-center justify-center py-8">
+          <div className="flex-1 flex items-center justify-center py-6 sm:py-8">
             <form
               onSubmit={handleLoginSubmit}
-              className="w-full max-w-md rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl p-6 sm:p-7 shadow-[0_24px_60px_rgba(11,110,79,0.12)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-5"
+              className="w-full max-w-md rounded-2xl border border-emerald-200 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-6 sm:p-7 shadow-[0_20px_50px_rgba(11,110,79,0.12)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-5"
             >
               <div className="flex flex-col items-center text-center space-y-2.5">
                 <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-orange-500 text-white flex items-center justify-center shadow-[0_6px_18px_rgba(249,115,22,0.35)]">
@@ -358,7 +377,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                       if (loginError) setLoginError(null);
                     }}
                     placeholder="Masukkan username"
-                    className="w-full rounded-xl border border-emerald-200/90 dark:border-white/15 bg-white/90 dark:bg-black/30 px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                    className="w-full rounded-xl border border-emerald-200/90 dark:border-white/15 bg-white dark:bg-black/30 px-3.5 py-2.5 text-base sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
                   />
                 </div>
 
@@ -381,13 +400,13 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                         if (loginError) setLoginError(null);
                       }}
                       placeholder="Masukkan password"
-                      className="w-full rounded-xl border border-emerald-200/90 dark:border-white/15 bg-white/90 dark:bg-black/30 pl-3.5 pr-10 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                      className="w-full rounded-xl border border-emerald-200/90 dark:border-white/15 bg-white dark:bg-black/30 pl-3.5 pr-11 py-2.5 text-base sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                      className="touch-manipulation cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -407,7 +426,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-orange-500 py-2.5 px-5 text-sm font-extrabold text-white shadow-[0_6px_18px_rgba(249,115,22,0.35)] hover:opacity-95 transition-opacity"
+                className="touch-manipulation cursor-pointer w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-orange-500 py-2.5 px-5 text-sm font-extrabold text-white shadow-[0_6px_18px_rgba(249,115,22,0.35)] hover:opacity-95 active:scale-[0.99] transition-all"
               >
                 <LogIn className="w-4 h-4" />
                 Masuk
@@ -418,7 +437,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
           <div className="space-y-5">
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-xl p-4 shadow-sm">
+              <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-4 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
                     Total Transaksi
@@ -433,7 +452,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-xl p-4 shadow-sm">
+              <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-4 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
                     Buku Alamat Tersimpan
@@ -448,7 +467,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-xl p-4 shadow-sm">
+              <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-4 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
                     Katalog Barang
@@ -465,7 +484,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
             </div>
 
             {/* Excel Export Bar (Per Bulan / Per Tahun) */}
-            <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl p-4 shadow-sm space-y-3">
+            <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-4 shadow-sm space-y-3">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-xs flex-shrink-0">
@@ -570,10 +589,15 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
 
                   <button
                     type="button"
-                    onClick={handleDownloadPeriodExcel}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-extrabold text-white hover:from-emerald-400 hover:to-teal-400 shadow-[0_4px_14px_rgba(16,185,129,0.35)] transition-all"
+                    disabled={downloadingExcel}
+                    onClick={() => void handleDownloadPeriodExcel()}
+                    className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-extrabold text-white hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 shadow-[0_4px_14px_rgba(16,185,129,0.35)] transition-all"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    {downloadingExcel ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                    )}
                     Download Excel
                   </button>
                 </div>
@@ -594,7 +618,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
             </div>
 
             {/* Database Panel */}
-            <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl shadow-sm overflow-hidden">
+            <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] shadow-sm overflow-hidden">
               {/* Tabs & Filters */}
               <div className="p-4 border-b border-emerald-200/70 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-emerald-50/50 dark:bg-black/20">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -994,12 +1018,14 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
       {/* Detail Modal for inspecting a record's full payload */}
       {detailRecord && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65"
           onClick={() => setDetailRecord(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0D1E18]/95 backdrop-blur-xl shadow-2xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[88vh] max-h-[88dvh] flex flex-col rounded-2xl border border-emerald-200 dark:border-white/15 bg-white dark:bg-[#0D1E18] shadow-2xl overflow-hidden"
           >
             <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-gradient-to-r from-emerald-500/15 to-orange-500/15 border-b border-emerald-200/70 dark:border-white/10">
               <div className="min-w-0">

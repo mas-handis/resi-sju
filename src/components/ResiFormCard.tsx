@@ -35,6 +35,7 @@ import {
   ItemSuggestionsDropdown,
   RecipientSuggestionsDropdown,
 } from './AutocompleteSuggestions';
+import { generateSafeId } from '../utils/safeId';
 
 interface ResiFormCardProps {
   item: ResiItem;
@@ -134,7 +135,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
       'kelompok_b';
 
     const newRow: ResiBottomRow = {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       useQty: item.useQty !== false,
       colorId: nextColor,
       namaBarang: '',
@@ -162,7 +163,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
     <div
       id={`resi-card-${item.id}`}
       onClick={onFocus}
-      className={`rounded-2xl border bg-white/75 dark:bg-white/[0.06] backdrop-blur-xl transition-all ${
+      className={`rounded-2xl border bg-white/95 dark:bg-[#0E2019] transition-colors ${
         isActive ? theme.activeBorder : theme.idleBorder
       }`}
     >
@@ -275,7 +276,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                 onFocus();
                 setRecipientFocused(true);
               }}
-              onBlur={() => setRecipientFocused(false)}
+              onBlur={() => window.setTimeout(() => setRecipientFocused(false), 120)}
               onChange={(e) => {
                 onChange({ kepada: e.target.value });
                 setRecipientFocused(true);
@@ -395,7 +396,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                     onFocus();
                     setItemFocused(true);
                   }}
-                  onBlur={() => setItemFocused(false)}
+                  onBlur={() => window.setTimeout(() => setItemFocused(false), 120)}
                   onChange={(e) => {
                     onChange({ namaBarang: e.target.value });
                     setItemFocused(true);

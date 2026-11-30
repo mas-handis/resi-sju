@@ -40,6 +40,7 @@ import {
   RecipientSuggestionsDropdown,
 } from './AutocompleteSuggestions';
 import { SenderHeaderCard } from './SenderHeaderCard';
+import { generateSafeId } from '../utils/safeId';
 
 interface SuratJalanFormProps {
   items: SuratJalanData[];
@@ -119,7 +120,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
       rows: [
         ...data.rows,
         {
-          id: crypto.randomUUID(),
+          id: generateSafeId(),
           namaBarang: '',
           qty: '',
           jumlahKoli: '',
@@ -134,7 +135,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
       onChange({
         rows: [
           {
-            id: crypto.randomUUID(),
+            id: generateSafeId(),
             namaBarang: '',
             qty: '',
             jumlahKoli: '',
@@ -157,7 +158,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
     <div
       id={`sj-card-${data.id}`}
       onClick={onFocus}
-      className={`rounded-2xl border bg-white/75 dark:bg-white/[0.06] backdrop-blur-xl transition-all overflow-hidden ${
+      className={`rounded-2xl border bg-white/95 dark:bg-[#0E2019] transition-colors overflow-hidden ${
         isActive
           ? 'border-orange-400/80 ring-2 ring-orange-500/20 shadow-[0_8px_32px_rgba(249,115,22,0.14)] dark:border-orange-400/70 dark:ring-orange-500/25 dark:shadow-[0_8px_32px_rgba(249,115,22,0.18)]'
           : 'border-emerald-200/80 hover:border-emerald-400/70 shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:border-white/15 dark:hover:border-emerald-400/50 dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)]'
@@ -264,7 +265,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
             <button
               type="button"
               onClick={onCopyFromResi}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-orange-300 bg-orange-50/85 backdrop-blur-md px-3 py-2 text-xs font-bold text-orange-800 hover:bg-orange-100/90 dark:border-orange-400/40 dark:bg-orange-500/15 dark:text-orange-200 dark:hover:bg-orange-500/25 dark:hover:text-white transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-orange-300 bg-orange-50/90 px-3 py-2 text-xs font-bold text-orange-800 hover:bg-orange-100/90 dark:border-orange-400/40 dark:bg-orange-500/15 dark:text-orange-200 dark:hover:bg-orange-500/25 dark:hover:text-white transition-colors"
             >
               <CopyCheck className="w-4 h-4 text-orange-500 dark:text-orange-400" />
               Ambil Data Tujuan &amp; Barang dari Resi #1
@@ -272,7 +273,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
           )}
 
       {/* 2. Informasi Surat Jalan */}
-      <div className="rounded-2xl border border-emerald-200/80 bg-white/75 dark:border-white/15 dark:bg-white/[0.06] backdrop-blur-xl shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden">
+      <div className="rounded-2xl border border-emerald-200/80 bg-white/95 dark:border-white/15 dark:bg-[#0E2019] shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden">
         <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-emerald-500/15 to-orange-500/10 border-b border-emerald-200/70 dark:from-emerald-500/20 dark:to-orange-500/15 dark:border-white/10">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-emerald-500 to-teal-500 text-white">
@@ -342,7 +343,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
       </div>
 
       {/* 3. Tujuan Pengiriman */}
-      <div className="rounded-2xl border border-emerald-200/80 bg-white/75 dark:border-white/15 dark:bg-white/[0.06] backdrop-blur-xl shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)]">
+      <div className="rounded-2xl border border-emerald-200/80 bg-white/95 dark:border-white/15 dark:bg-[#0E2019] shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)]">
         <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-500/15 to-teal-500/10 border-b border-emerald-200/70 dark:from-emerald-500/20 dark:to-teal-500/15 dark:border-white/10 rounded-t-2xl">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-emerald-500 text-white">
             <MapPin className="w-3 h-3" />
@@ -375,7 +376,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
               type="text"
               value={data.kepada}
               onFocus={() => setRecipientFocused(true)}
-              onBlur={() => setRecipientFocused(false)}
+              onBlur={() => window.setTimeout(() => setRecipientFocused(false), 120)}
               onChange={(e) => {
                 onChange({ kepada: e.target.value });
                 setRecipientFocused(true);
@@ -436,7 +437,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
       </div>
 
       {/* 4. Daftar Barang */}
-      <div className="rounded-2xl border border-orange-200/80 bg-white/75 dark:border-white/15 dark:bg-white/[0.06] backdrop-blur-xl shadow-[0_8px_28px_rgba(249,115,22,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden">
+      <div className="rounded-2xl border border-orange-200/80 bg-white/95 dark:border-white/15 dark:bg-[#0E2019] shadow-[0_8px_28px_rgba(249,115,22,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden">
         <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-orange-500/15 to-amber-500/10 border-b border-orange-200/70 dark:from-orange-500/20 dark:to-amber-500/15 dark:border-white/10">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-orange-500 to-amber-500 text-white">
@@ -484,7 +485,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
                   type="text"
                   value={row.namaBarang}
                   onFocus={() => setFocusedRowItemId(row.id)}
-                  onBlur={() => setFocusedRowItemId(null)}
+                  onBlur={() => window.setTimeout(() => setFocusedRowItemId(null), 120)}
                   onChange={(e) => {
                     handleUpdateRow(row.id, { namaBarang: e.target.value });
                     setFocusedRowItemId(row.id);
@@ -562,7 +563,7 @@ const SuratJalanCard: React.FC<SuratJalanCardProps> = ({
       </div>
 
       {/* 5. Pengaturan Ringkasan, Berat & Catatan */}
-      <div className="rounded-2xl border border-emerald-200/80 bg-white/75 dark:border-white/15 dark:bg-white/[0.06] backdrop-blur-xl shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden">
+      <div className="rounded-2xl border border-emerald-200/80 bg-white/95 dark:border-white/15 dark:bg-[#0E2019] shadow-[0_8px_28px_rgba(16,185,129,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-200/70 dark:bg-white/[0.05] dark:border-white/10">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-emerald-500 text-white">
             <ClipboardList className="w-3 h-3" />
@@ -703,7 +704,7 @@ export const SuratJalanForm: React.FC<SuratJalanFormProps> = ({
         <button
           type="button"
           onClick={onAdd}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-400/60 dark:border-emerald-400/50 bg-emerald-50/80 dark:bg-emerald-500/10 backdrop-blur-md py-3 px-4 text-sm font-bold text-emerald-800 dark:text-emerald-200 hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 dark:hover:text-white transition-all"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-emerald-400/60 dark:border-emerald-400/50 bg-emerald-50/90 dark:bg-emerald-500/10 py-3 px-4 text-sm font-bold text-emerald-800 dark:text-emerald-200 hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 dark:hover:text-white transition-all"
         >
           <Plus className="w-4 h-4" />
           Tambah Surat Jalan Baru ({items.length} Hal. A4)

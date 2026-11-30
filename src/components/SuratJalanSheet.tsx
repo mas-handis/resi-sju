@@ -9,7 +9,7 @@ interface SuratJalanSheetProps {
   showCutLines: boolean;
 }
 
-export const SuratJalanSheet: React.FC<SuratJalanSheetProps> = ({
+export const SuratJalanSheet: React.FC<SuratJalanSheetProps> = React.memo(({
   data,
   sender,
   showCutLines,
@@ -120,4 +120,4 @@ export const SuratJalanSheet: React.FC<SuratJalanSheetProps> = ({
       </div>
     </div>
   );
-};
+});

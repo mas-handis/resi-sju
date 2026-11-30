@@ -34,7 +34,7 @@ function formatPhoneDisplay(raw: string): string {
 const LEFT_LABEL_WIDTH = 66;
 const RIGHT_COL_WIDTH = 144;
 
-export const ResiCardPrint: React.FC<ResiCardPrintProps> = ({
+export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
   item,
   sender,
   isExport = false,
@@ -826,4 +826,4 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = ({
       </div>
     </div>
   );
-};
+});

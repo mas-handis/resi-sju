@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookUser,
   ClipboardList,
   Database,
+  Eye,
+  EyeOff,
   History,
   Loader2,
   Lock,
@@ -19,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppMode, SavedRecipient, ShipmentActionType, ShipmentRecord } from '../types';
-import { loginAdmin, logoutAdmin } from '../utils/adminAuth';
+import { ADMIN_USERNAME, loginAdmin, logoutAdmin } from '../utils/adminAuth';
 
 export type CloudHubTab = 'addresses' | 'history';
 
@@ -80,11 +83,16 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [historyFilter, setHistoryFilter] = useState<'all' | AppMode>('all');
 
-  // Inline Admin Login gate (shown when non-admin clicks Delete or "Lihat Semua")
+  // Admin Login gate (renders front-and-center inside modal so it is never off-screen)
   const [showAdminGate, setShowAdminGate] = useState(false);
   const [adminUserInput, setAdminUserInput] = useState('');
   const [adminPassInput, setAdminPassInput] = useState('');
+  const [showAdminPass, setShowAdminPass] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
+  const adminUserInputRef = useRef<HTMLInputElement | null>(null);
 
   // Manual address creation form
   const [showAddForm, setShowAddForm] = useState(false);
@@ -94,13 +102,41 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
   const [newItem, setNewItem] = useState('');
   const [savingManual, setSavingManual] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
       setShowAdminGate(false);
       setAdminLoginError(null);
+      setShowAdminPass(false);
     }
   }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showAdminGate) {
+          setShowAdminGate(false);
+          setAdminLoginError(null);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, showAdminGate, onClose]);
+
+  const openAdminGate = () => {
+    setAdminLoginError(null);
+    setShowAdminGate(true);
+    requestAnimationFrame(() => {
+      if (modalBodyRef.current) {
+        modalBodyRef.current.scrollTop = 0;
+      }
+      adminUserInputRef.current?.focus({ preventScroll: true });
+    });
+  };
 
   const filteredRecipients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -191,54 +227,79 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Riwayat Penggunaan dan Buku Alamat"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/65"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0D1E18]/95 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,0,0,0.4)] overflow-hidden"
+        className="w-full max-w-3xl max-h-[90vh] max-h-[90dvh] flex flex-col rounded-2xl border border-emerald-200 dark:border-white/15 bg-white dark:bg-[#0D1E18] shadow-[0_24px_60px_rgba(0,0,0,0.42)] overflow-hidden"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-gradient-to-r from-emerald-500/15 to-orange-500/15 dark:from-emerald-500/20 dark:to-orange-500/15 border-b border-emerald-200/70 dark:border-white/10">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 bg-gradient-to-r from-emerald-50 to-orange-50 dark:from-[#122921] dark:to-[#1B2219] border-b border-emerald-200/80 dark:border-white/10">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-[200px]">
             <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-orange-500 text-white flex items-center justify-center shadow-sm flex-shrink-0">
               <BookUser className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
-                Riwayat Penggunaan &amp; Buku Alamat
+                Riwayat &amp; Buku Alamat
               </h2>
               <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 truncate">
-                {isCloudConnected
-                  ? 'Database bersama aktif • Semua pengguna melihat data & riwayat terbaru'
-                  : 'Otomatis tersimpan saat Simpan, Cetak, Download PDF, atau Excel'}
+                {isAdmin
+                  ? `Admin aktif (${ADMIN_USERNAME}) • Akses penuh`
+                  : isCloudConnected
+                  ? 'Database bersama • Maks. 5 data terbaru'
+                  : 'Tersimpan otomatis saat Simpan/Cetak/Ekspor'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onOpenDatabaseDashboard();
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-500 to-orange-500 px-3 py-1 text-[11px] font-bold text-white shadow-xs hover:opacity-95 transition-opacity"
+              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-orange-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95 active:scale-[0.98] transition-all"
               title="Buka Dashboard Database Khusus"
             >
-              <Database className="w-3 h-3" />
+              <Database className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Dashboard Database</span>
               <span className="sm:hidden">Database</span>
             </button>
-            {isAdmin && (
+            {isAdmin ? (
               <button
                 type="button"
                 onClick={handleAdminLogout}
-                className="inline-flex items-center gap-1 rounded-full border border-rose-300 dark:border-rose-400/30 bg-rose-50 dark:bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100"
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full border border-rose-300 dark:border-rose-400/30 bg-rose-50 dark:bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100 active:scale-[0.98]"
                 title="Keluar mode Admin"
               >
-                <LogOut className="w-3 h-3" />
+                <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Keluar Admin</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (showAdminGate) {
+                    setShowAdminGate(false);
+                  } else {
+                    openAdminGate();
+                  }
+                }}
+                className={`touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-bold active:scale-[0.98] transition-colors ${
+                  showAdminGate
+                    ? 'border-orange-500 bg-orange-500 text-white'
+                    : 'border-orange-300 dark:border-orange-400/40 bg-orange-50 dark:bg-orange-500/20 text-orange-800 dark:text-orange-200 hover:bg-orange-100'
+                }`}
+                title="Masuk sebagai Admin untuk melihat seluruh data & menghapus"
+              >
+                <Lock className="w-3 h-3" />
+                <span>Login Admin</span>
               </button>
             )}
             {onRefresh && (
@@ -246,17 +307,17 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                 type="button"
                 disabled={isSyncing}
                 onClick={() => void onRefresh()}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-white/15 bg-white/80 dark:bg-white/10 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 hover:bg-white dark:hover:bg-white/20 disabled:opacity-50 transition-colors"
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-white/20 disabled:opacity-50 transition-colors"
                 title="Muat ulang data terbaru dari database"
               >
-                <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">Muat Ulang</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span className="hidden md:inline">Muat Ulang</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-emerald-500/15 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/15 transition-colors"
+              className="touch-manipulation cursor-pointer p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-emerald-500/15 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/15 transition-colors"
               aria-label="Tutup modal"
             >
               <X className="w-4 h-4" />
@@ -264,112 +325,178 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 bg-emerald-50/60 dark:bg-black/20 border-b border-emerald-200/60 dark:border-white/10 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('addresses')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all whitespace-nowrap ${
-              activeTab === 'addresses'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/10'
-            }`}
-          >
-            <BookUser className="w-3.5 h-3.5" />
-            Buku Alamat ({isAdmin ? recipients.length : Math.min(recipients.length, MAX_PUBLIC_ITEMS)})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all whitespace-nowrap ${
-              activeTab === 'history'
-                ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/10'
-            }`}
-          >
-            <History className="w-3.5 h-3.5" />
-            Riwayat Pengiriman ({isAdmin ? history.length : Math.min(history.length, MAX_PUBLIC_ITEMS)})
-          </button>
-        </div>
+        {/* Navigation Tabs (hidden while centered Admin Login gate is focused) */}
+        {(!showAdminGate || isAdmin) && (
+          <div className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 bg-emerald-50/80 dark:bg-[#0A1713] border-b border-emerald-200/60 dark:border-white/10 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab('addresses')}
+              className={`touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                activeTab === 'addresses'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/10'
+              }`}
+            >
+              <BookUser className="w-3.5 h-3.5" />
+              Buku Alamat ({isAdmin ? recipients.length : Math.min(recipients.length, MAX_PUBLIC_ITEMS)})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                activeTab === 'history'
+                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/10'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              Riwayat Pengiriman ({isAdmin ? history.length : Math.min(history.length, MAX_PUBLIC_ITEMS)})
+            </button>
+          </div>
+        )}
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4">
-          {showAdminGate && !isAdmin && (
-            <form
-              onSubmit={handleAdminLoginSubmit}
-              className="rounded-xl border border-orange-300/80 dark:border-orange-400/35 bg-orange-50/80 dark:bg-orange-500/10 p-4 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-orange-600 dark:text-orange-300 flex-shrink-0" />
+        <div
+          ref={modalBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-4 sm:p-5 space-y-4"
+        >
+          {showAdminGate && !isAdmin ? (
+            <div className="min-h-[280px] flex items-center justify-center py-2">
+              <form
+                onSubmit={handleAdminLoginSubmit}
+                className="w-full max-w-md rounded-2xl border border-orange-300/90 dark:border-orange-400/35 bg-orange-50/75 dark:bg-[#142922] p-5 sm:p-6 shadow-md space-y-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-orange-500 text-white flex items-center justify-center flex-shrink-0">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Login Admin Diperlukan
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        Masuk untuk melihat seluruh riwayat/alamat atau menghapus data.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdminGate(false);
+                      setAdminLoginError(null);
+                    }}
+                    aria-label="Kembali ke daftar"
+                    className="touch-manipulation cursor-pointer p-1.5 rounded-full text-slate-500 hover:bg-white dark:text-slate-300 dark:hover:bg-white/10"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                      Login Admin Diperlukan
-                    </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      Masuk terlebih dahulu untuk melihat seluruh riwayat/alamat atau menghapus data.
-                    </p>
+                    <label
+                      htmlFor="modal-admin-username"
+                      className="block text-xs font-bold text-emerald-900 dark:text-emerald-200 mb-1"
+                    >
+                      Username
+                    </label>
+                    <input
+                      ref={adminUserInputRef}
+                      id="modal-admin-username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={adminUserInput}
+                      onChange={(e) => {
+                        setAdminUserInput(e.target.value);
+                        if (adminLoginError) setAdminLoginError(null);
+                      }}
+                      placeholder="Masukkan username"
+                      className="w-full rounded-xl border border-emerald-200 dark:border-white/15 bg-white dark:bg-black/35 px-3 py-2.5 text-base sm:text-sm font-medium text-slate-900 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="modal-admin-password"
+                      className="block text-xs font-bold text-emerald-900 dark:text-emerald-200 mb-1"
+                    >
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="modal-admin-password"
+                        type={showAdminPass ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        value={adminPassInput}
+                        onChange={(e) => {
+                          setAdminPassInput(e.target.value);
+                          if (adminLoginError) setAdminLoginError(null);
+                        }}
+                        placeholder="Masukkan password"
+                        className="w-full rounded-xl border border-emerald-200 dark:border-white/15 bg-white dark:bg-black/35 pl-3 pr-10 py-2.5 text-base sm:text-sm font-medium text-slate-900 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPass((v) => !v)}
+                        aria-label={showAdminPass ? 'Sembunyikan password' : 'Lihat password'}
+                        className="touch-manipulation cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                      >
+                        {showAdminPass ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAdminGate(false)}
-                  className="p-1 rounded-full text-slate-500 hover:text-slate-900 dark:text-slate-300"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  required
-                  value={adminUserInput}
-                  onChange={(e) => {
-                    setAdminUserInput(e.target.value);
-                    if (adminLoginError) setAdminLoginError(null);
-                  }}
-                  placeholder="Username"
-                  className="w-full rounded-lg border border-emerald-200 dark:border-white/15 bg-white dark:bg-black/30 px-3 py-1.5 text-xs text-slate-900 dark:text-white"
-                />
-                <input
-                  type="password"
-                  required
-                  value={adminPassInput}
-                  onChange={(e) => {
-                    setAdminPassInput(e.target.value);
-                    if (adminLoginError) setAdminLoginError(null);
-                  }}
-                  placeholder="Password"
-                  className="w-full rounded-lg border border-emerald-200 dark:border-white/15 bg-white dark:bg-black/30 px-3 py-1.5 text-xs text-slate-900 dark:text-white"
-                />
-              </div>
-              {adminLoginError && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
-                  {adminLoginError}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-orange-500 px-4 py-1.5 text-xs font-bold text-white shadow-xs"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  Masuk Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenDatabaseDashboard();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 dark:border-white/20 bg-white dark:bg-white/10 px-3.5 py-1.5 text-xs font-bold text-emerald-900 dark:text-white"
-                >
-                  <Database className="w-3.5 h-3.5" />
-                  Buka Dashboard Database
-                </button>
-              </div>
-            </form>
-          )}
+
+                {adminLoginError && (
+                  <p className="rounded-xl border border-rose-300 dark:border-rose-400/40 bg-rose-50 dark:bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200">
+                    {adminLoginError}
+                  </p>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    className="touch-manipulation cursor-pointer flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-orange-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition-all"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Masuk Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdminGate(false);
+                      setAdminLoginError(null);
+                    }}
+                    className="touch-manipulation cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 dark:border-white/20 bg-white dark:bg-white/10 px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-white hover:bg-slate-50 dark:hover:bg-white/20"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Kembali
+                  </button>
+                </div>
+
+                <div className="pt-2 border-t border-orange-200/70 dark:border-white/10 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenDatabaseDashboard();
+                    }}
+                    className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline py-1"
+                  >
+                    <Database className="w-3.5 h-3.5" />
+                    Atau buka halaman khusus Dashboard Database →
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <>
           {activeTab === 'addresses' && (
             <>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -518,31 +645,39 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                             onUseRecipient(rec);
                             onClose();
                           }}
-                          className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1.5 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 transition-all shadow-xs"
+                          className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1.5 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 transition-all shadow-xs"
                         >
                           Pakai ke {appMode === 'surat_jalan' ? 'Surat Jalan' : 'Resi'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
+                          disabled={deletingId === rec.id}
+                          onClick={async () => {
                             if (!isAdmin) {
-                              setShowAdminGate(true);
+                              openAdminGate();
                               return;
                             }
-                            void onDeleteRecipient(rec.id);
+                            setDeletingId(rec.id);
+                            try {
+                              await onDeleteRecipient(rec.id);
+                            } finally {
+                              setDeletingId(null);
+                            }
                           }}
                           title={
                             isAdmin
                               ? 'Hapus alamat'
                               : 'Login admin terlebih dahulu untuk menghapus alamat'
                           }
-                          className={`p-1.5 rounded-full transition-colors ${
+                          className={`touch-manipulation cursor-pointer p-2 rounded-full transition-colors disabled:opacity-50 ${
                             isAdmin
                               ? 'text-rose-600 hover:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25'
                               : 'text-slate-400 hover:bg-orange-500/15 hover:text-orange-600 dark:text-slate-400 dark:hover:text-orange-300'
                           }`}
                         >
-                          {isAdmin ? (
+                          {deletingId === rec.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isAdmin ? (
                             <Trash2 className="w-3.5 h-3.5" />
                           ) : (
                             <Lock className="w-3.5 h-3.5" />
@@ -553,17 +688,17 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                   ))}
 
                   {!isAdmin && (
-                    <div className="rounded-xl border border-emerald-200/80 dark:border-white/12 bg-emerald-50/70 dark:bg-white/[0.04] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="rounded-xl border border-emerald-200/80 dark:border-white/12 bg-emerald-50/75 dark:bg-white/[0.04] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <p className="text-[11px] font-medium text-emerald-900 dark:text-emerald-200">
                         Menampilkan maksimal <span className="font-bold">5 alamat</span>. Login admin untuk melihat semua alamat &amp; menghapus data.
                       </p>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <button
                           type="button"
-                          onClick={() => setShowAdminGate(true)}
-                          className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-3 py-1 text-[11px] font-bold text-white hover:bg-orange-400"
+                          onClick={openAdminGate}
+                          className="touch-manipulation cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full bg-orange-500 px-4 py-2 min-h-[36px] text-xs font-bold text-white hover:bg-orange-400 active:scale-[0.98] shadow-xs transition-all"
                         >
-                          <Lock className="w-3 h-3" />
+                          <Lock className="w-3.5 h-3.5" />
                           Login Admin
                         </button>
                       </div>
@@ -593,7 +728,7 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                       key={f}
                       type="button"
                       onClick={() => setHistoryFilter(f)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      className={`touch-manipulation cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
                         historyFilter === f
                           ? 'bg-orange-500 text-white'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -667,31 +802,39 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                             onLoadRecord(rec);
                             onClose();
                           }}
-                          className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:from-orange-400 hover:to-amber-400 transition-all shadow-xs"
+                          className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:from-orange-400 hover:to-amber-400 transition-all shadow-xs"
                         >
                           Muat ke Editor
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
+                          disabled={deletingId === rec.id}
+                          onClick={async () => {
                             if (!isAdmin) {
-                              setShowAdminGate(true);
+                              openAdminGate();
                               return;
                             }
-                            void onDeleteRecord(rec.id);
+                            setDeletingId(rec.id);
+                            try {
+                              await onDeleteRecord(rec.id);
+                            } finally {
+                              setDeletingId(null);
+                            }
                           }}
                           title={
                             isAdmin
                               ? 'Hapus riwayat'
                               : 'Login admin terlebih dahulu untuk menghapus riwayat'
                           }
-                          className={`p-1.5 rounded-full transition-colors ${
+                          className={`touch-manipulation cursor-pointer p-2 rounded-full transition-colors disabled:opacity-50 ${
                             isAdmin
                               ? 'text-rose-600 hover:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25'
                               : 'text-slate-400 hover:bg-orange-500/15 hover:text-orange-600 dark:text-slate-400 dark:hover:text-orange-300'
                           }`}
                         >
-                          {isAdmin ? (
+                          {deletingId === rec.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isAdmin ? (
                             <Trash2 className="w-3.5 h-3.5" />
                           ) : (
                             <Lock className="w-3.5 h-3.5" />
@@ -702,17 +845,17 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                   ))}
 
                   {!isAdmin && (
-                    <div className="rounded-xl border border-orange-200/80 dark:border-white/12 bg-orange-50/70 dark:bg-white/[0.04] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="rounded-xl border border-orange-200/80 dark:border-white/12 bg-orange-50/75 dark:bg-white/[0.04] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <p className="text-[11px] font-medium text-orange-950 dark:text-orange-200">
                         Menampilkan maksimal <span className="font-bold">5 transaksi terakhir</span>. Login admin untuk melihat semua resi &amp; surat jalan atau menghapus riwayat.
                       </p>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <button
                           type="button"
-                          onClick={() => setShowAdminGate(true)}
-                          className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-3 py-1 text-[11px] font-bold text-white hover:bg-orange-400"
+                          onClick={openAdminGate}
+                          className="touch-manipulation cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-full bg-orange-500 px-4 py-2 min-h-[36px] text-xs font-bold text-white hover:bg-orange-400 active:scale-[0.98] shadow-xs transition-all"
                         >
-                          <Lock className="w-3 h-3" />
+                          <Lock className="w-3.5 h-3.5" />
                           Login Admin
                         </button>
                       </div>
@@ -720,6 +863,8 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                   )}
                 </div>
               )}
+            </>
+          )}
             </>
           )}
         </div>

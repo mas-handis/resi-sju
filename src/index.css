@@ -40,7 +40,31 @@
     margin: 0;
     padding: 0;
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  button,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+/* Zero-GPU-blur ambient emerald & orange glow layers (light & dark mode) */
+.ambient-emerald-orange {
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(52, 211, 153, 0.24) 0%, transparent 44%),
+    radial-gradient(circle at 42% 38%, rgba(253, 186, 116, 0.18) 0%, transparent 40%),
+    radial-gradient(circle at 88% 88%, rgba(251, 146, 60, 0.22) 0%, transparent 46%);
+}
+
+.dark .ambient-emerald-orange {
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.2) 0%, transparent 44%),
+    radial-gradient(circle at 42% 38%, rgba(249, 115, 22, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 88% 88%, rgba(249, 115, 22, 0.18) 0%, transparent 46%);
 }
 
 /* Subtle custom scrollbar for the left form pane */

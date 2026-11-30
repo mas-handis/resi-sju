@@ -54,8 +54,8 @@ export const SuratJalanPreviewPane: React.FC<SuratJalanPreviewPaneProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-transparent">
-      {/* Preview Toolbar — Light & Dark Glassmorphism */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white/70 dark:bg-white/[0.06] backdrop-blur-xl border-b border-emerald-200/70 dark:border-white/12">
+      {/* Preview Toolbar — Lightweight Frosted Surface */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white/95 dark:bg-[#0D1E18]/95 border-b border-emerald-200/70 dark:border-white/12">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-xs">
             Live Preview A4
@@ -83,7 +83,7 @@ export const SuratJalanPreviewPane: React.FC<SuratJalanPreviewPaneProps> = ({
             <span className="hidden sm:inline">Garis Potong</span>
           </button>
 
-          <div className="inline-flex items-center rounded-full border border-emerald-200/80 dark:border-white/15 bg-white/80 dark:bg-white/[0.08] backdrop-blur-md overflow-hidden">
+          <div className="inline-flex items-center rounded-full border border-emerald-200/80 dark:border-white/15 bg-white dark:bg-white/[0.08] overflow-hidden">
             <button
               type="button"
               onClick={() =>

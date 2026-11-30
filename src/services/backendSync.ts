@@ -12,6 +12,7 @@ import {
   ShipmentRecord,
   SuratJalanData,
 } from '../types';
+import { generateSafeId } from '../utils/safeId';
 
 const LS_RECIPIENTS_KEY = 'resi_saved_recipients_v1';
 const LS_ITEMS_KEY = 'resi_saved_items_v1';
@@ -371,7 +372,7 @@ function upsertRecipientLocally(
     localList[existingIdx] = updatedLocal;
   } else {
     updatedLocal = {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       recipientName: name,
       address: input.address.trim(),
       phone: input.phone.trim(),
@@ -415,7 +416,7 @@ function upsertItemLocally(
     localList[existingIdx] = updatedLocal;
   } else {
     updatedLocal = {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       itemName: cleanName,
       defaultColorId: colorId,
       normalizedName: key,
@@ -817,7 +818,7 @@ export async function recordShipmentWithDedup(
     }
 
     const localRecord: ShipmentRecord = {
-      id: crypto.randomUUID(),
+      id: generateSafeId(),
       dedupKey,
       lastAction: params.action,
       pendingSync: true,
