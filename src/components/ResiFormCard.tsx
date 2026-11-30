@@ -242,18 +242,18 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
         </div>
       </div>
 
-      {/* Frosted Glass Form Sections */}
-      <div className="p-4 space-y-3.5">
-        {/* Group 1: Tujuan Pengiriman */}
-        <div className="rounded-xl bg-emerald-50/55 border border-emerald-200/70 dark:bg-white/[0.05] dark:border-white/10 p-3 space-y-3">
+      {/* Clean 3-Section Form Body */}
+      <div className="divide-y divide-emerald-100 dark:divide-white/10">
+        {/* Bagian 1: Tujuan Penerima */}
+        <div className="p-4 space-y-3">
           <div className="relative">
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
               <label
                 htmlFor={`kepada-${item.id}`}
                 className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200"
               >
                 <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                Kepada (Penerima &amp; Alamat)
+                Kepada (Nama &amp; Alamat)
               </label>
               {savedRecipients.length > 0 && (
                 <button
@@ -262,7 +262,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                     e.preventDefault();
                     setRecipientFocused((v) => !v);
                   }}
-                  className="text-[10px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-300 dark:hover:text-orange-200"
+                  className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full bg-orange-500/15 dark:bg-orange-500/20 px-2.5 py-0.5 text-[11px] font-bold text-orange-700 hover:bg-orange-500/25 dark:text-orange-200 transition-colors"
                 >
                   Pilih Alamat ({savedRecipients.length})
                 </button>
@@ -270,7 +270,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
             </div>
             <textarea
               id={`kepada-${item.id}`}
-              rows={3}
+              rows={2}
               value={item.kepada}
               onFocus={() => {
                 onFocus();
@@ -281,8 +281,8 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                 onChange({ kepada: e.target.value });
                 setRecipientFocused(true);
               }}
-              placeholder={"TK ABA Kauman Yogyakarta\nJl. Kauman GM I/163, Yogyakarta"}
-              className="w-full rounded-lg border border-emerald-200/90 bg-white/90 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 resize-y leading-relaxed"
+              placeholder={"Nama Sekolah / Toko\nAlamat lengkap tujuan"}
+              className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 resize-y leading-relaxed"
             />
             <RecipientSuggestionsDropdown
               visible={recipientFocused}
@@ -303,87 +303,39 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                 setRecipientFocused(false);
               }}
             />
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              Baris pertama otomatis dicetak lebih tebal.
-            </p>
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor={`nohp-${item.id}`}
-                className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200"
-              >
+            <label
+              htmlFor={`nohp-${item.id}`}
+              className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 mb-1.5"
+            >
+              <span className="inline-flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 Nomor HP / Telepon
-              </label>
-              <span className="rounded-full bg-white/80 border border-emerald-200/70 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:border-transparent dark:text-slate-300">
-                Opsional
               </span>
-            </div>
+              <span className="text-[10px] font-medium text-slate-400">Opsional</span>
+            </label>
             <input
               id={`nohp-${item.id}`}
               type="tel"
               value={item.noHp}
               onFocus={onFocus}
               onChange={(e) => onChange({ noHp: e.target.value })}
-              placeholder="Contoh: 0812-3456-7890"
-              className="w-full rounded-lg border border-emerald-200/90 bg-white/90 px-3 py-2 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+              placeholder="0812-3456-7890"
+              className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-base sm:text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
             />
           </div>
         </div>
 
-        {/* Group 2: Baris Warna Resi (Kelompok, Pesanan & QTY — hingga 3 baris warna) */}
-        <div className="rounded-xl bg-orange-50/70 border border-orange-200/80 dark:bg-orange-500/[0.08] dark:border-orange-400/25 p-3 space-y-3">
-          {/* Baris Warna Utama (#1) */}
+        {/* Bagian 2: Pesanan, QTY & Warna Label */}
+        <div className="p-4 space-y-3 bg-orange-50/35 dark:bg-white/[0.015]">
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-900 dark:text-orange-200">
-                <Palette className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400" />
-                Warna Kelompok {totalBottomRows > 1 ? '#1' : ''}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${primaryColor.pillClass}`}
-              >
-                {primaryColor.label} • {primaryColor.colorName}
-              </span>
-            </div>
-
-            {/* 4 Pilihan Warna Kelompok */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {KELOMPOK_COLOR_OPTIONS.map((opt) => {
-                const selected = (item.colorId ?? 'kelompok_a') === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onFocus();
-                      onChange({ colorId: opt.id });
-                    }}
-                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition-all ${
-                      selected
-                        ? 'border-orange-500 bg-white text-slate-900 ring-1 ring-orange-400/50 shadow-xs dark:border-orange-400 dark:bg-white/20 dark:text-white'
-                        : 'border-orange-200/80 bg-white/60 text-slate-700 hover:bg-white dark:border-white/15 dark:bg-black/20 dark:text-slate-300 dark:hover:border-white/30 dark:hover:bg-white/10'
-                    }`}
-                    title={`${opt.label} (${opt.colorName})`}
-                  >
-                    <span
-                      className="h-3.5 w-3.5 rounded-sm border border-black/40 flex-shrink-0"
-                      style={{ backgroundColor: opt.hex }}
-                    />
-                    <span className="truncate">{opt.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="sm:col-span-2 relative">
                 <label
                   htmlFor={`barang-${item.id}`}
-                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-1"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
                 >
                   <Package className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400" />
                   Pesanan / Barang {totalBottomRows > 1 ? '#1' : ''}
@@ -402,7 +354,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                     setItemFocused(true);
                   }}
                   placeholder="Contoh: BUKU PAKET KELOMPOK A"
-                  className="w-full rounded-lg border border-orange-200/90 bg-white/90 px-3 py-2 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                  className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-base sm:text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
                 />
                 <ItemSuggestionsDropdown
                   visible={itemFocused}
@@ -418,22 +370,27 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
               </div>
 
               <div>
-                <div className="flex items-center justify-between gap-1.5 mb-1">
+                <div className="flex items-center justify-between gap-1.5 mb-1.5">
                   <label
                     htmlFor={`qty-${item.id}`}
-                    className="text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="text-xs font-bold text-slate-800 dark:text-slate-200"
                   >
                     QTY {totalBottomRows > 1 ? '#1' : ''}
                   </label>
-                  <input
-                    type="checkbox"
-                    checked={item.useQty !== false}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => onChange({ useQty: e.target.checked })}
-                    title="Centang untuk menampilkan kolom QTY pada resi"
-                    aria-label="Tampilkan kolom QTY"
-                    className="h-3.5 w-3.5 cursor-pointer rounded border-orange-300 bg-white dark:border-white/30 dark:bg-black/30 text-orange-500 focus:ring-orange-500"
-                  />
+                  <label className="inline-flex items-center gap-1 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={item.useQty !== false}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => onChange({ useQty: e.target.checked })}
+                      title="Centang untuk menampilkan kolom QTY pada resi"
+                      aria-label="Tampilkan kolom QTY"
+                      className="h-3.5 w-3.5 cursor-pointer rounded border-orange-300 bg-white dark:border-white/30 dark:bg-black/30 text-orange-500 focus:ring-orange-500"
+                    />
+                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      Pakai
+                    </span>
+                  </label>
                 </div>
                 <input
                   id={`qty-${item.id}`}
@@ -446,8 +403,52 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                     onChange({ qty: e.target.value.replace(/[^\d]/g, '') })
                   }
                   placeholder={item.useQty === false ? 'Tanpa QTY' : '12'}
-                  className="w-full rounded-lg border border-orange-200/90 bg-white/90 px-3 py-2 text-sm font-bold text-slate-900 tabular-nums placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-base sm:text-sm font-bold text-slate-900 tabular-nums placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
                 />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <Palette className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400" />
+                  Warna Label {totalBottomRows > 1 ? '#1' : ''}
+                </span>
+                <span
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${primaryColor.pillClass}`}
+                >
+                  {primaryColor.colorName}
+                </span>
+              </div>
+
+              {/* 4 Pilihan Warna Kelompok */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {KELOMPOK_COLOR_OPTIONS.map((opt) => {
+                  const selected = (item.colorId ?? 'kelompok_a') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onFocus();
+                        onChange({ colorId: opt.id });
+                      }}
+                      className={`touch-manipulation cursor-pointer flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition-colors ${
+                        selected
+                          ? 'border-orange-500 bg-white text-slate-900 ring-1 ring-orange-400/50 shadow-xs dark:border-orange-400 dark:bg-white/15 dark:text-white'
+                          : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white dark:border-white/12 dark:bg-black/20 dark:text-slate-300 dark:hover:bg-white/10'
+                      }`}
+                      title={`${opt.label} (${opt.colorName})`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-sm border border-black/35 flex-shrink-0"
+                        style={{ backgroundColor: opt.hex }}
+                      />
+                      <span className="truncate">{opt.shortLabel}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -459,60 +460,24 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
             return (
               <div
                 key={extra.id}
-                className="pt-3 border-t border-orange-200/80 dark:border-white/15 space-y-2.5"
+                className="pt-3 border-t border-orange-200/70 dark:border-white/12 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-bold text-orange-900 dark:text-orange-200">
-                      Warna Kelompok #{rowNum}
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${rowColor.pillClass}`}
-                    >
-                      {rowColor.label} • {rowColor.colorName}
-                    </span>
-                  </div>
+                  <span className="text-xs font-bold text-orange-900 dark:text-orange-200">
+                    Barang &amp; Warna #{rowNum}
+                  </span>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleDeleteExtraRow(extra.id);
                     }}
-                    title={`Hapus baris warna #${rowNum}`}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25 transition-colors"
+                    title={`Hapus baris #${rowNum}`}
+                    className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25 transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                     Hapus
                   </button>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {KELOMPOK_COLOR_OPTIONS.map((opt) => {
-                    const selected = extra.colorId === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onFocus();
-                          handleUpdateExtraRow(extra.id, { colorId: opt.id });
-                        }}
-                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition-all ${
-                          selected
-                            ? 'border-orange-500 bg-white text-slate-900 ring-1 ring-orange-400/50 shadow-xs dark:border-orange-400 dark:bg-white/20 dark:text-white'
-                            : 'border-orange-200/80 bg-white/60 text-slate-700 hover:bg-white dark:border-white/15 dark:bg-black/20 dark:text-slate-300 dark:hover:border-white/30 dark:hover:bg-white/10'
-                        }`}
-                        title={`${opt.label} (${opt.colorName})`}
-                      >
-                        <span
-                          className="h-3.5 w-3.5 rounded-sm border border-black/40 flex-shrink-0"
-                          style={{ backgroundColor: opt.hex }}
-                        />
-                        <span className="truncate">{opt.shortLabel}</span>
-                      </button>
-                    );
-                  })}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -527,7 +492,7 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                         })
                       }
                       placeholder={`Pesanan / Barang #${rowNum} (${rowColor.label})`}
-                      className="w-full rounded-lg border border-orange-200/90 bg-white/90 px-3 py-2 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-base sm:text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
                     />
                   </div>
                   <div className="space-y-1">
@@ -563,9 +528,38 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                       placeholder={
                         extra.useQty === false ? 'Tanpa QTY' : `QTY #${rowNum}`
                       }
-                      className="w-full rounded-lg border border-orange-200/90 bg-white/90 px-3 py-2 text-sm font-bold text-slate-900 tabular-nums placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-base sm:text-sm font-bold text-slate-900 tabular-nums placeholder:font-normal placeholder:text-slate-400 dark:border-white/15 dark:bg-black/25 dark:text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {KELOMPOK_COLOR_OPTIONS.map((opt) => {
+                    const selected = extra.colorId === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onFocus();
+                          handleUpdateExtraRow(extra.id, { colorId: opt.id });
+                        }}
+                        className={`touch-manipulation cursor-pointer flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition-colors ${
+                          selected
+                            ? 'border-orange-500 bg-white text-slate-900 ring-1 ring-orange-400/50 shadow-xs dark:border-orange-400 dark:bg-white/15 dark:text-white'
+                            : 'border-slate-200 bg-white/75 text-slate-700 hover:bg-white dark:border-white/12 dark:bg-black/20 dark:text-slate-300 dark:hover:bg-white/10'
+                        }`}
+                        title={`${opt.label} (${opt.colorName})`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-sm border border-black/35 flex-shrink-0"
+                          style={{ backgroundColor: opt.hex }}
+                        />
+                        <span className="truncate">{opt.shortLabel}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -580,16 +574,16 @@ export const ResiFormCard: React.FC<ResiFormCardProps> = ({
                 onFocus();
                 handleAddExtraRow();
               }}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-dashed border-orange-400/70 bg-orange-500/10 py-1.5 px-3 text-xs font-bold text-orange-700 hover:bg-orange-500/20 dark:border-orange-400/50 dark:bg-orange-500/15 dark:text-orange-200 dark:hover:bg-orange-500/25 dark:hover:text-white transition-colors"
+              className="touch-manipulation cursor-pointer w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-orange-300 dark:border-orange-400/35 bg-white/70 dark:bg-white/[0.04] py-2 px-3 text-xs font-bold text-orange-700 hover:bg-orange-50 dark:text-orange-200 dark:hover:bg-white/10 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              Tambah Kolom Warna Kelompok ({totalBottomRows}/{MAX_BOTTOM_COLOR_ROWS})
+              Tambah Barang / Warna Lain ({totalBottomRows}/{MAX_BOTTOM_COLOR_ROWS})
             </button>
           )}
         </div>
 
-        {/* Group 3: Kotak Angka Kanan + Generate Otomatis Banyak Koli */}
-        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 dark:bg-emerald-500/[0.08] dark:border-emerald-400/25 p-3 space-y-3">
+        {/* Bagian 3: Nomor Koli & Buat Otomatis */}
+        <div className="p-4 space-y-3 bg-emerald-50/35 dark:bg-transparent">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label

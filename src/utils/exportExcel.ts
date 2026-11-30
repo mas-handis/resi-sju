@@ -18,13 +18,16 @@ import {
 } from '../types';
 import { buildTimestamp } from './dateTime';
 import {
+  buildDateRangeFilenameSlug,
   ExportPeriodMode,
+  filterHistoryByDateRange,
   filterHistoryByPeriod,
+  formatDateRangeLabel,
   INDONESIAN_MONTHS,
 } from './excelPeriod';
 
 export type { ExportPeriodMode };
-export { filterHistoryByPeriod, INDONESIAN_MONTHS };
+export { filterHistoryByDateRange, filterHistoryByPeriod, INDONESIAN_MONTHS };
 
 type CellStyle = XLSX.CellStyle;
 
@@ -1036,25 +1039,23 @@ export function buildDatabaseReportWorkbook(params: {
 }
 
 /**
- * Generates and downloads a styled multi-sheet Excel database report for a chosen month or year.
+ * Generates and downloads a styled multi-sheet Excel database report for a chosen date or date range.
  */
 export function downloadDatabaseReportExcel(params: {
   history: ShipmentRecord[];
   recipients: SavedRecipient[];
   items: SavedItemSuggestion[];
-  mode: ExportPeriodMode;
-  year: number;
-  month: number;
+  startDate?: string;
+  endDate?: string;
 }): { filename: string; count: number } {
-  const filteredHistory = filterHistoryByPeriod(params.history, {
-    mode: params.mode,
-    year: params.year,
-    month: params.month,
+  const startDate = params.startDate ?? '';
+  const endDate = params.endDate ?? '';
+  const filteredHistory = filterHistoryByDateRange(params.history, {
+    startDate,
+    endDate,
   });
 
-  const monthName = INDONESIAN_MONTHS[params.month - 1] ?? String(params.month);
-  const periodLabel =
-    params.mode === 'month' ? `${monthName} ${params.year}` : `Tahun ${params.year}`;
+  const periodLabel = formatDateRangeLabel(startDate, endDate);
 
   const workbook = buildDatabaseReportWorkbook({
     history: filteredHistory,
@@ -1063,11 +1064,8 @@ export function downloadDatabaseReportExcel(params: {
     periodLabel,
   });
 
-  const slug =
-    params.mode === 'month'
-      ? `bulanan-${params.year}-${String(params.month).padStart(2, '0')}`
-      : `tahunan-${params.year}`;
-  const filename = `laporan-database-resi-${slug}.xlsx`;
+  const slug = buildDateRangeFilenameSlug(startDate, endDate);
+  const filename = `laporan-data-resi-${slug}.xlsx`;
 
   triggerExcelDownload(workbook, filename);
   return { filename, count: filteredHistory.length };

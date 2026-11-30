@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookUser,
-  Calendar,
   CheckCircle2,
   ClipboardList,
   Database,
@@ -33,11 +32,11 @@ import {
   ShipmentRecord,
   SuratJalanData,
 } from '../types';
-import { ADMIN_USERNAME, loginAdmin, logoutAdmin } from '../utils/adminAuth';
+import { loginAdmin, logoutAdmin } from '../utils/adminAuth';
 import {
-  ExportPeriodMode,
-  filterHistoryByPeriod,
-  INDONESIAN_MONTHS,
+  filterHistoryByDateRange,
+  formatDateRangeLabel,
+  toLocalDateKey,
 } from '../utils/excelPeriod';
 
 type DbTableTab = 'history' | 'recipients' | 'items';
@@ -75,7 +74,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
   items,
   history,
   isSyncing,
-  isCloudConnected,
+  isCloudConnected: _isCloudConnected,
   onRefresh,
   onDeleteRecipient,
   onDeleteItem,
@@ -94,11 +93,10 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [detailRecord, setDetailRecord] = useState<ShipmentRecord | null>(null);
 
-  // Excel Period Export state
-  const now = new Date();
-  const [exportMode, setExportMode] = useState<ExportPeriodMode>('month');
-  const [exportMonth, setExportMonth] = useState<number>(() => now.getMonth() + 1);
-  const [exportYear, setExportYear] = useState<number>(() => now.getFullYear());
+  // Daily / Date-Range Filter & Excel Export state
+  const todayKey = toLocalDateKey(new Date());
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const [downloadingExcel, setDownloadingExcel] = useState(false);
   const [exportNotice, setExportNotice] = useState<{
     type: 'success' | 'info';
@@ -114,35 +112,56 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [detailRecord]);
 
-  const availableYears = useMemo(() => {
-    const years = new Set<number>([new Date().getFullYear()]);
-    history.forEach((h) => {
-      const y = new Date(h.createdAt).getFullYear();
-      if (!Number.isNaN(y)) years.add(y);
-    });
-    return Array.from(years).sort((a, b) => b - a);
-  }, [history]);
-
-  const periodHistory = useMemo(
+  const dateFilteredHistory = useMemo(
     () =>
-      filterHistoryByPeriod(history, {
-        mode: exportMode,
-        year: exportYear,
-        month: exportMonth,
+      filterHistoryByDateRange(history, {
+        startDate,
+        endDate,
       }),
-    [history, exportMode, exportYear, exportMonth]
+    [history, startDate, endDate]
   );
 
-  const handleDownloadPeriodExcel = async () => {
+  const isDateFiltered = Boolean(startDate || endDate);
+  const isTodaySelected = startDate === todayKey && endDate === todayKey;
+  const activeDateLabel = useMemo(
+    () => formatDateRangeLabel(startDate, endDate),
+    [startDate, endDate]
+  );
+
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart);
+    if (nextStart && endDate && nextStart > endDate) {
+      setEndDate(nextStart);
+    }
+    setExportNotice(null);
+  };
+
+  const handleEndDateChange = (nextEnd: string) => {
+    setEndDate(nextEnd);
+    if (nextEnd && startDate && nextEnd < startDate) {
+      setStartDate(nextEnd);
+    }
+    setExportNotice(null);
+  };
+
+  const handleSelectToday = () => {
+    setStartDate(todayKey);
+    setEndDate(todayKey);
+    setExportNotice(null);
+  };
+
+  const handleResetDateFilter = () => {
+    setStartDate('');
+    setEndDate('');
+    setExportNotice(null);
+  };
+
+  const handleDownloadFilteredExcel = async () => {
     if (downloadingExcel) return;
-    if (periodHistory.length === 0) {
-      const label =
-        exportMode === 'month'
-          ? `${INDONESIAN_MONTHS[exportMonth - 1]} ${exportYear}`
-          : `Tahun ${exportYear}`;
+    if (dateFilteredHistory.length === 0) {
       setExportNotice({
         type: 'info',
-        text: `Belum ada transaksi pada ${label}. Pilih bulan/tahun lain yang memiliki data.`,
+        text: `Belum ada transaksi pada ${activeDateLabel}. Pilih tanggal lain yang memiliki data.`,
       });
       return;
     }
@@ -154,13 +173,12 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
         history,
         recipients,
         items,
-        mode: exportMode,
-        year: exportYear,
-        month: exportMonth,
+        startDate,
+        endDate,
       });
       setExportNotice({
         type: 'success',
-        text: `Berhasil mengunduh ${filename} (${count} transaksi, 4 sheet lengkap & berwarna).`,
+        text: `Berhasil mengunduh ${filename} (${count} transaksi • ${activeDateLabel}).`,
       });
     } catch (err) {
       console.error('Excel export failed:', err);
@@ -175,7 +193,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
 
   const filteredHistory = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return history.filter((rec) => {
+    return dateFilteredHistory.filter((rec) => {
       if (docFilter !== 'all' && rec.docType !== docFilter) return false;
       if (!q) return true;
       return (
@@ -184,7 +202,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
         rec.presetId.toLowerCase().includes(q)
       );
     });
-  }, [history, docFilter, searchQuery]);
+  }, [dateFilteredHistory, docFilter, searchQuery]);
 
   const filteredRecipients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -205,12 +223,12 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
   }, [items, searchQuery]);
 
   const resiCount = useMemo(
-    () => history.filter((h) => h.docType === 'resi').length,
-    [history]
+    () => dateFilteredHistory.filter((h) => h.docType === 'resi').length,
+    [dateFilteredHistory]
   );
   const sjCount = useMemo(
-    () => history.filter((h) => h.docType === 'surat_jalan').length,
-    [history]
+    () => dateFilteredHistory.filter((h) => h.docType === 'surat_jalan').length,
+    [dateFilteredHistory]
   );
 
   const handleLoginSubmit = (e: React.FormEvent) => {
@@ -281,11 +299,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
               DATABASE RESI GENERATOR
             </h1>
             <p className="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-300/90 truncate font-semibold">
-              {isAdmin
-                ? `Admin: ${ADMIN_USERNAME} • ${
-                    isCloudConnected ? 'Terhubung ke Supabase' : 'Mode Lokal'
-                  }`
-                : 'Login Admin Diperlukan'}
+              {isAdmin ? 'DATA RESI & SURAT JALAN' : 'Login Admin Diperlukan'}
             </p>
           </div>
         </div>
@@ -445,10 +459,11 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                   <History className="w-4 h-4 text-orange-500" />
                 </div>
                 <p className="mt-1.5 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                  {history.length}
+                  {dateFilteredHistory.length}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {resiCount} Resi • {sjCount} Surat Jalan
+                  {isDateFiltered ? ` (${activeDateLabel})` : ''}
                 </p>
               </div>
 
@@ -483,114 +498,53 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
               </div>
             </div>
 
-            {/* Excel Export Bar (Per Bulan / Per Tahun) */}
-            <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-4 shadow-sm space-y-3">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Clean Daily / Date-Range Filter & Excel Download Bar */}
+            <div className="rounded-2xl border border-emerald-200/80 dark:border-white/15 bg-white/95 dark:bg-[#0E2019] p-4 shadow-sm space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-xs flex-shrink-0">
                     <FileSpreadsheet className="w-4 h-4" />
                   </div>
                   <div>
                     <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                      Download Laporan Excel Database
+                      Filter Tanggal &amp; Download Excel
                     </h2>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Pilih rekap <span className="font-semibold">Per Bulan</span> atau{' '}
-                      <span className="font-semibold">Per Tahun</span> (otomatis rapi, berwarna &amp; berisi 4 sheet lengkap).
+                      Pilih tanggal tertentu atau rentang tanggal untuk menampilkan data &amp; unduh Excel.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Period Mode Toggle */}
+                <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                   <div className="inline-flex rounded-full border border-emerald-200 dark:border-white/15 bg-emerald-50/80 dark:bg-black/25 p-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        setExportMode('month');
-                        setExportNotice(null);
-                      }}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
-                        exportMode === 'month'
+                      onClick={handleResetDateFilter}
+                      className={`touch-manipulation cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                        !isDateFiltered
                           ? 'bg-orange-500 text-white shadow-xs'
-                          : 'text-emerald-900 dark:text-slate-300'
+                          : 'text-emerald-900 dark:text-slate-300 hover:text-emerald-700'
                       }`}
                     >
-                      Per Bulan
+                      Semua
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setExportMode('year');
-                        setExportNotice(null);
-                      }}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
-                        exportMode === 'year'
+                      onClick={handleSelectToday}
+                      className={`touch-manipulation cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                        isTodaySelected
                           ? 'bg-orange-500 text-white shadow-xs'
-                          : 'text-emerald-900 dark:text-slate-300'
+                          : 'text-emerald-900 dark:text-slate-300 hover:text-emerald-700'
                       }`}
                     >
-                      Per Tahun
+                      Hari Ini
                     </button>
                   </div>
-
-                  {/* Month Picker (when Per Bulan) */}
-                  {exportMode === 'month' && (
-                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-white/15 bg-white dark:bg-black/25 px-2.5 py-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <select
-                        value={exportMonth}
-                        onChange={(e) => {
-                          setExportMonth(Number(e.target.value));
-                          setExportNotice(null);
-                        }}
-                        aria-label="Pilih bulan laporan Excel"
-                        className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                      >
-                        {INDONESIAN_MONTHS.map((mName, idx) => (
-                          <option
-                            key={mName}
-                            value={idx + 1}
-                            className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                          >
-                            {mName}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Year Picker */}
-                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-white/15 bg-white dark:bg-black/25 px-2.5 py-1.5">
-                    <select
-                      value={exportYear}
-                      onChange={(e) => {
-                        setExportYear(Number(e.target.value));
-                        setExportNotice(null);
-                      }}
-                      aria-label="Pilih tahun laporan Excel"
-                      className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                    >
-                      {availableYears.map((yr) => (
-                        <option
-                          key={yr}
-                          value={yr}
-                          className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                        >
-                          {yr}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <span className="rounded-full bg-emerald-500/15 dark:bg-emerald-500/25 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 tabular-nums">
-                    {periodHistory.length} transaksi
-                  </span>
 
                   <button
                     type="button"
                     disabled={downloadingExcel}
-                    onClick={() => void handleDownloadPeriodExcel()}
+                    onClick={() => void handleDownloadFilteredExcel()}
                     className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-extrabold text-white hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 shadow-[0_4px_14px_rgba(16,185,129,0.35)] transition-all"
                   >
                     {downloadingExcel ? (
@@ -600,6 +554,72 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                     )}
                     Download Excel
                   </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-emerald-100 dark:border-white/10">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-400/25 bg-emerald-50/40 dark:bg-[#132920] px-3 py-1.5 cursor-pointer">
+                    <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300">
+                      Dari
+                    </span>
+                    <input
+                      type="date"
+                      value={startDate}
+                      max={endDate || undefined}
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      onClick={(e) => {
+                        try {
+                          (e.currentTarget as HTMLInputElement).showPicker?.();
+                        } catch {
+                          // ignore on browsers without showPicker
+                        }
+                      }}
+                      aria-label="Dari tanggal"
+                      className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer"
+                    />
+                  </label>
+
+                  <span className="text-xs font-bold text-slate-400">s/d</span>
+
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-orange-400/25 bg-emerald-50/40 dark:bg-[#132920] px-3 py-1.5 cursor-pointer">
+                    <span className="text-[11px] font-bold text-emerald-900 dark:text-orange-300">
+                      Sampai
+                    </span>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate || undefined}
+                      onChange={(e) => handleEndDateChange(e.target.value)}
+                      onClick={(e) => {
+                        try {
+                          (e.currentTarget as HTMLInputElement).showPicker?.();
+                        } catch {
+                          // ignore on browsers without showPicker
+                        }
+                      }}
+                      aria-label="Sampai tanggal"
+                      className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer"
+                    />
+                  </label>
+
+                  {isDateFiltered && (
+                    <button
+                      type="button"
+                      onClick={handleResetDateFilter}
+                      className="touch-manipulation cursor-pointer inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
+                      title="Hapus filter tanggal"
+                    >
+                      <X className="w-3 h-3" />
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 dark:bg-emerald-500/25 px-3 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 tabular-nums">
+                    {activeDateLabel} • {dateFilteredHistory.length} transaksi
+                  </span>
                 </div>
               </div>
 
@@ -635,7 +655,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                     }`}
                   >
                     <History className="w-3.5 h-3.5" />
-                    Semua Riwayat ({history.length})
+                    Semua Riwayat ({filteredHistory.length})
                   </button>
                   <button
                     type="button"

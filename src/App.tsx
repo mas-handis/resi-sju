@@ -855,121 +855,125 @@ export function App() {
             </button>
           </div>
 
-          {/* Desktop & Tablet Actions */}
-          <div className="order-2 sm:order-3 flex items-center gap-2">
-            {/* Theme Toggle (Gelap / Terang) */}
-            <button
-              type="button"
-              onClick={() => setThemeMode((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-2.5 py-2 text-xs font-bold text-emerald-900 dark:text-amber-200 hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors shadow-xs"
-              title={themeMode === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
-              aria-label="Ganti tema gelap atau terang"
-            >
-              {themeMode === 'dark' ? (
-                <>
+          {/* Desktop & Tablet Actions — Grouped cleanly into Utilities | Actions */}
+          <div className="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2">
+            {/* Group 1: Utilities & History (Calm Neutral) */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setThemeMode((t) => (t === 'dark' ? 'light' : 'dark'))}
+                className="touch-manipulation cursor-pointer inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.07] p-2 text-xs font-bold text-slate-700 dark:text-amber-200 hover:bg-slate-50 dark:hover:bg-white/15 transition-colors"
+                title={themeMode === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+                aria-label="Ganti tema gelap atau terang"
+              >
+                {themeMode === 'dark' ? (
                   <Sun className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden 2xl:inline">Terang</span>
-                </>
-              ) : (
-                <>
+                ) : (
                   <Moon className="w-3.5 h-3.5 text-emerald-700" />
-                  <span className="hidden 2xl:inline">Gelap</span>
-                </>
-              )}
-            </button>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setCloudInitialTab('addresses');
-                setCloudModalOpen(true);
-                void syncSharedDatabase();
-              }}
-              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-3 py-2 text-xs font-bold text-emerald-900 dark:text-white hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors shadow-xs whitespace-nowrap"
-              title="Buka Riwayat Penggunaan & Buku Alamat"
-            >
-              <BookUser className="w-3.5 h-3.5 text-orange-600 dark:text-orange-300" />
-              <span className="hidden md:inline">Riwayat Penggunaan</span>
-              <span className="rounded-full bg-emerald-500/15 dark:bg-emerald-500/30 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:text-emerald-200">
-                {isAdmin ? shipmentHistory.length : Math.min(shipmentHistory.length, 5)}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCloudInitialTab('addresses');
+                  setCloudModalOpen(true);
+                  void syncSharedDatabase();
+                }}
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.07] px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/15 transition-colors whitespace-nowrap"
+                title="Buka Riwayat Penggunaan & Buku Alamat"
+              >
+                <BookUser className="w-3.5 h-3.5 text-orange-500 dark:text-orange-300" />
+                <span className="hidden md:inline">Riwayat</span>
+                <span className="rounded-full bg-emerald-500/15 dark:bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:text-emerald-200 tabular-nums">
+                  {isAdmin ? shipmentHistory.length : Math.min(shipmentHistory.length, 5)}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              disabled={isSavingCloud}
-              onClick={() => void handleSaveToDatabase()}
-              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-300 dark:border-emerald-400/40 bg-emerald-100/90 dark:bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-500/35 disabled:opacity-50 transition-colors"
-              title="Simpan pengiriman ini ke Riwayat & perbarui rekomendasi alamat"
-            >
-              {isSavingCloud ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Save className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden lg:inline">Simpan</span>
-            </button>
+              <button
+                type="button"
+                onClick={handleLoadSample}
+                className="touch-manipulation cursor-pointer hidden md:inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/15 transition-colors"
+                title="Isi formulir dengan contoh pengisian"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-300" />
+                Contoh
+              </button>
 
-            <button
-              type="button"
-              onClick={handleLoadSample}
-              className="touch-manipulation cursor-pointer hidden md:inline-flex items-center gap-1.5 rounded-full border border-orange-300 dark:border-orange-400/40 bg-orange-100/90 dark:bg-orange-500/20 px-3.5 py-2 text-xs font-bold text-orange-900 dark:text-orange-200 hover:bg-orange-200 dark:hover:bg-orange-500/35 dark:hover:text-white transition-colors"
-              title="Isi formulir dengan contoh pengisian"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-orange-600 dark:text-orange-300" />
-              Contoh Pengisian
-            </button>
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="touch-manipulation cursor-pointer hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-500/20 dark:hover:border-rose-400/40 dark:hover:text-rose-200 transition-colors"
+                title="Kosongkan seluruh isian formulir"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-rose-500 dark:text-rose-300" />
+                Bersihkan
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="touch-manipulation cursor-pointer hidden sm:inline-flex items-center gap-1.5 rounded-full border border-rose-200 dark:border-white/15 bg-rose-50 dark:bg-white/[0.08] px-3 py-2 text-xs font-semibold text-rose-700 dark:text-slate-200 hover:bg-rose-100 dark:hover:bg-rose-500/30 dark:hover:border-rose-400/40 dark:hover:text-white transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Bersihkan Formulir</span>
-              <span className="xl:hidden">Bersihkan</span>
-            </button>
+            <span
+              aria-hidden="true"
+              className="hidden md:block h-5 w-px bg-emerald-200/80 dark:bg-white/15 mx-0.5"
+            />
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="touch-manipulation cursor-pointer hidden xl:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-white/15 bg-white dark:bg-white/[0.08] px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-white hover:bg-emerald-50 dark:hover:bg-white/20 transition-colors"
-              title="Cetak langsung ke printer kertas A4"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Cetak
-            </button>
+            {/* Group 2: Save & Document Output (Clear Color Hierarchy) */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSavingCloud}
+                onClick={() => void handleSaveToDatabase()}
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-emerald-400/60 dark:border-emerald-400/40 bg-emerald-50 dark:bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 disabled:opacity-50 transition-colors"
+                title="Simpan pengiriman ini ke Riwayat"
+              >
+                {isSavingCloud ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden lg:inline">Simpan</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={exportingType !== null}
-              onClick={() => handleExport('excel')}
-              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 shadow-[0_4px_14px_rgba(16,185,129,0.35)] transition-all"
-              title="Unduh rekap data ke file Excel (.xlsx)"
-            >
-              {exportingType === 'excel' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden sm:inline">Download Excel</span>
-              <span className="sm:hidden">Excel</span>
-            </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="touch-manipulation cursor-pointer hidden xl:inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-white hover:bg-slate-50 dark:hover:bg-white/15 transition-colors"
+                title="Cetak langsung ke printer kertas A4"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Cetak
+              </button>
 
-            <button
-              type="button"
-              disabled={exportingType !== null}
-              onClick={() => handleExport('pdf')}
-              className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-extrabold text-white hover:from-orange-400 hover:to-amber-400 disabled:opacity-50 shadow-[0_4px_18px_rgba(249,115,22,0.45)] transition-all"
-            >
-              {exportingType === 'pdf' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <FileDown className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden sm:inline">Download PDF</span>
-              <span className="sm:hidden">PDF</span>
-            </button>
+              <button
+                type="button"
+                disabled={exportingType !== null}
+                onClick={() => handleExport('excel')}
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50 shadow-xs transition-colors"
+                title="Unduh rekap data ke file Excel (.xlsx)"
+              >
+                {exportingType === 'excel' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden sm:inline">Excel</span>
+                <span className="sm:hidden">XLS</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={exportingType !== null}
+                onClick={() => handleExport('pdf')}
+                className="touch-manipulation cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3.5 sm:px-4 py-1.5 text-xs font-extrabold text-white hover:from-orange-400 hover:to-amber-400 disabled:opacity-50 shadow-[0_4px_14px_rgba(249,115,22,0.35)] transition-all"
+              >
+                {exportingType === 'pdf' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileDown className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden sm:inline">Download PDF</span>
+                <span className="sm:hidden">PDF</span>
+              </button>
+            </div>
           </div>
           </div>
 

@@ -18,6 +18,8 @@ interface PreviewPaneProps {
   onSelectSlot: (id: string) => void;
 }
 
+const ZOOM_PRESETS = [30, 40, 50, 60, 70, 80, 90, 100] as const;
+
 export const PreviewPane: React.FC<PreviewPaneProps> = ({
   items,
   sender,
@@ -28,7 +30,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(0.55);
-  const [zoomMultiplier, setZoomMultiplier] = useState(1);
+  const [manualZoom, setManualZoom] = useState<number | null>(null);
 
   useEffect(() => {
     const node = containerRef.current;
@@ -44,7 +46,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
       const scaleW = availW / A4_PX_WIDTH;
       const scaleH = availH / A4_PX_HEIGHT;
       const nextFit = Math.min(scaleW, scaleH, 1.0);
-      setFitScale(Math.max(nextFit, 0.25));
+      setFitScale(Math.max(nextFit, 0.3));
     };
 
     computeScale();
@@ -53,10 +55,17 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
     return () => observer.disconnect();
   }, []);
 
-  const effectiveScale = fitScale * zoomMultiplier;
+  const effectiveScale = Math.min(1.0, Math.max(0.3, manualZoom ?? fitScale));
+  const zoomPercent = Math.round(effectiveScale * 100);
   const scaledWidth = A4_PX_WIDTH * effectiveScale;
   const scaledHeight = A4_PX_HEIGHT * effectiveScale;
   const pages = paginateResiList(items);
+
+  const handleStepZoom = (delta: number) => {
+    const currentPct = Math.round(effectiveScale * 100);
+    const nextPct = Math.min(100, Math.max(30, currentPct + delta));
+    setManualZoom(nextPct / 100);
+  };
 
   return (
     <div className="flex flex-col h-full bg-transparent">
@@ -90,33 +99,58 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
             <span className="hidden sm:inline">Garis Potong</span>
           </button>
 
-          {/* Zoom Controls */}
+          {/* Zoom Controls (30% - 100%) */}
           <div className="inline-flex items-center rounded-full border border-emerald-200/80 dark:border-white/15 bg-white dark:bg-white/[0.08] overflow-hidden">
             <button
               type="button"
-              onClick={() => setZoomMultiplier((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
-              title="Perkecil tampilan"
-              className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-white transition-colors"
+              disabled={zoomPercent <= 30}
+              onClick={() => handleStepZoom(-10)}
+              title="Perkecil tampilan (min 30%)"
+              aria-label="Perkecil zoom"
+              className="touch-manipulation cursor-pointer p-1.5 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-white disabled:opacity-35 disabled:cursor-not-allowed focus:outline-none focus-visible:bg-emerald-100 dark:focus-visible:bg-white/20 transition-colors"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={() => setZoomMultiplier(1)}
-              title="Reset zoom pas layar"
-              className="px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-white hover:bg-emerald-50 dark:hover:bg-white/15 border-x border-emerald-200/80 dark:border-white/15 inline-flex items-center gap-1"
+            <select
+              value={zoomPercent}
+              onChange={(e) => setManualZoom(Number(e.target.value) / 100)}
+              aria-label="Pilih persentase zoom"
+              title="Pilih skala zoom (30% – 100%)"
+              className="cursor-pointer bg-transparent px-2 py-1 text-[11px] font-bold text-slate-800 dark:text-white border-x border-emerald-200/80 dark:border-white/15 focus:outline-none focus-visible:bg-emerald-50 dark:focus-visible:bg-white/15 text-center"
             >
-              <Maximize2 className="w-3 h-3" />
-              {Math.round(effectiveScale * 100)}%
-            </button>
+              {!ZOOM_PRESETS.includes(zoomPercent as (typeof ZOOM_PRESETS)[number]) && (
+                <option value={zoomPercent} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                  {zoomPercent}%
+                </option>
+              )}
+              {ZOOM_PRESETS.map((pct) => (
+                <option key={pct} value={pct} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                  {pct}%
+                </option>
+              ))}
+            </select>
             <button
               type="button"
-              onClick={() => setZoomMultiplier((z) => Math.min(1.75, +(z + 0.15).toFixed(2)))}
-              title="Perbesar tampilan"
-              className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-white transition-colors"
+              disabled={zoomPercent >= 100}
+              onClick={() => handleStepZoom(10)}
+              title="Perbesar tampilan (maks 100%)"
+              aria-label="Perbesar zoom"
+              className="touch-manipulation cursor-pointer p-1.5 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-white disabled:opacity-35 disabled:cursor-not-allowed focus:outline-none focus-visible:bg-emerald-100 dark:focus-visible:bg-white/20 transition-colors"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
+            {manualZoom !== null && (
+              <button
+                type="button"
+                onClick={() => setManualZoom(null)}
+                title="Reset zoom pas layar"
+                aria-label="Reset zoom pas layar"
+                className="touch-manipulation cursor-pointer px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 border-l border-emerald-200/80 dark:border-white/15 hover:bg-emerald-50 dark:hover:bg-white/15 inline-flex items-center gap-1 focus:outline-none"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span className="hidden sm:inline">Pas</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

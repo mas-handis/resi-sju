@@ -7,9 +7,11 @@ import type {
   ShipmentRecord,
 } from '../types';
 import {
-  buildDatabaseReportWorkbook,
-  filterHistoryByPeriod,
-} from './exportExcel';
+  buildDateRangeFilenameSlug,
+  filterHistoryByDateRange,
+  formatDateRangeLabel,
+} from './excelPeriod';
+import { buildDatabaseReportWorkbook } from './exportExcel';
 
 const SENDER: SenderHeader = {
   presetId: 'sm',
@@ -99,27 +101,41 @@ const SAMPLE_HISTORY: ShipmentRecord[] = [
 ];
 
 describe('Database Dashboard Excel Export', () => {
-  it('filters shipment history accurately by month and by year', () => {
-    const nov2026 = filterHistoryByPeriod(SAMPLE_HISTORY, {
-      mode: 'month',
-      year: 2026,
-      month: 11,
+  it('filters shipment history accurately by single day, date range, and all dates', () => {
+    // Single day (per hari)
+    const singleDay = filterHistoryByDateRange(SAMPLE_HISTORY, {
+      startDate: '2026-11-27',
+      endDate: '2026-11-27',
     });
-    expect(nov2026.map((h) => h.id)).toEqual(['rec-nov-2026']);
+    expect(singleDay.map((h) => h.id)).toEqual(['rec-nov-2026']);
 
-    const all2026 = filterHistoryByPeriod(SAMPLE_HISTORY, {
-      mode: 'year',
-      year: 2026,
-      month: 11,
+    // Multi-day range (tanggal sekian sampai sekian)
+    const range2026 = filterHistoryByDateRange(SAMPLE_HISTORY, {
+      startDate: '2026-10-01',
+      endDate: '2026-11-30',
     });
-    expect(all2026.map((h) => h.id)).toEqual(['rec-nov-2026', 'rec-oct-2026']);
+    expect(range2026.map((h) => h.id)).toEqual(['rec-nov-2026', 'rec-oct-2026']);
 
-    const all2025 = filterHistoryByPeriod(SAMPLE_HISTORY, {
-      mode: 'year',
-      year: 2025,
-      month: 1,
+    // All dates when empty
+    const allDates = filterHistoryByDateRange(SAMPLE_HISTORY, {
+      startDate: '',
+      endDate: '',
     });
-    expect(all2025.map((h) => h.id)).toEqual(['rec-dec-2025']);
+    expect(allDates.map((h) => h.id)).toEqual([
+      'rec-nov-2026',
+      'rec-oct-2026',
+      'rec-dec-2025',
+    ]);
+
+    expect(formatDateRangeLabel('', '')).toBe('Semua Tanggal');
+    expect(formatDateRangeLabel('2026-11-27', '2026-11-27')).toBe('27 Nov 2026');
+    expect(formatDateRangeLabel('2026-10-01', '2026-11-30')).toBe(
+      '1 Okt 2026 – 30 Nov 2026'
+    );
+    expect(buildDateRangeFilenameSlug('2026-11-27', '2026-11-27')).toBe('2026-11-27');
+    expect(buildDateRangeFilenameSlug('2026-10-01', '2026-11-30')).toBe(
+      '2026-10-01_sd_2026-11-30'
+    );
   });
 
   it('builds colorful 4-sheet workbook with styled banner, headers, and valid xlsx buffer', () => {
