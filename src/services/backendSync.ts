@@ -8,6 +8,7 @@ import {
   SavedItemSuggestion,
   SavedRecipient,
   SenderHeader,
+  SenderPresetId,
   ShipmentActionType,
   ShipmentRecord,
   SuratJalanData,
@@ -143,6 +144,11 @@ function mapItemRow(row: Record<string, unknown>): SavedItemSuggestion {
   };
 }
 
+function normalizePresetId(raw: unknown): SenderPresetId {
+  if (raw === 'sju' || raw === 'himpaudi' || raw === 'igaba') return raw;
+  return 'sm';
+}
+
 function mapRecordRow(row: Record<string, unknown>): ShipmentRecord {
   const rawAction = String(row.last_action ?? 'save');
   const lastAction: ShipmentActionType =
@@ -155,7 +161,7 @@ function mapRecordRow(row: Record<string, unknown>): ShipmentRecord {
     lastAction,
     pendingSync: false,
     docType: (row.doc_type as AppMode) === 'surat_jalan' ? 'surat_jalan' : 'resi',
-    presetId: row.preset_id === 'sju' ? 'sju' : 'sm',
+    presetId: normalizePresetId(row.preset_id),
     title: String(row.title ?? ''),
     recipientSummary: String(row.recipient_summary ?? ''),
     itemCount: Number(row.item_count ?? 1),

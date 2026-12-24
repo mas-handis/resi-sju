@@ -3,6 +3,7 @@ import {
   formatIndonesianNumber,
   getKelompokColor,
   getResiBottomRows,
+  getSenderPresetFullLabel,
   isResiFilled,
   parseIndonesianNumber,
 } from '../constants';
@@ -361,8 +362,13 @@ export function downloadResiExcel(resiList: ResiItem[], sender: SenderHeader): s
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Resi');
 
-  const prefix =
-    sender.presetId === 'sju' ? 'rekap-resi-sju' : 'rekap-resi-suara-muhammadiyah';
+  const prefixMap: Record<SenderHeader['presetId'], string> = {
+    sm: 'rekap-resi-suara-muhammadiyah',
+    sju: 'rekap-resi-sju',
+    himpaudi: 'rekap-resi-himpaudi',
+    igaba: 'rekap-resi-igaba',
+  };
+  const prefix = prefixMap[sender.presetId] ?? 'rekap-resi';
   const filename = `${prefix}-${buildTimestamp()}.xlsx`;
   triggerExcelDownload(workbook, filename);
 
@@ -823,7 +829,7 @@ export function buildDatabaseReportWorkbook(params: {
     idx + 1,
     formatDateTimeShort(rec.createdAt),
     rec.docType === 'surat_jalan' ? 'Surat Jalan' : 'Resi',
-    rec.presetId === 'sju' ? 'SJU' : 'Suara Muhammadiyah',
+    getSenderPresetFullLabel(rec.presetId),
     DB_ACTION_LABELS[rec.lastAction ?? 'save'],
     rec.title,
     rec.recipientSummary || '-',
@@ -880,7 +886,7 @@ export function buildDatabaseReportWorkbook(params: {
 
   history.forEach((rec) => {
     const tanggalLabel = formatDateTimeShort(rec.createdAt);
-    const kopLabel = rec.presetId === 'sju' ? 'SJU' : 'Suara Muhammadiyah';
+    const kopLabel = getSenderPresetFullLabel(rec.presetId);
 
     if (rec.docType === 'resi') {
       (rec.payload as ResiItem[]).forEach((item) => {

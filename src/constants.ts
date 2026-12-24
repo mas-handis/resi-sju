@@ -1,5 +1,6 @@
 import {
   KelompokColorId,
+  RegionOption,
   ResiBottomRow,
   ResiItem,
   SenderHeader,
@@ -114,6 +115,58 @@ export function isResiFilled(r: ResiItem): boolean {
   );
 }
 
+export const REGION_OPTIONS: { id: RegionOption; label: string }[] = [
+  { id: 'JATENG', label: 'JATENG' },
+  { id: 'JABAR', label: 'JABAR' },
+  { id: 'JATIM', label: 'JATIM' },
+  { id: 'custom', label: 'Custom' },
+];
+
+export function isRegionalResiPreset(presetId: SenderPresetId): boolean {
+  return presetId === 'himpaudi' || presetId === 'igaba';
+}
+
+export function buildRegionalTitle(
+  presetId: SenderPresetId,
+  region: RegionOption,
+  customTitle?: string
+): string {
+  const base = presetId === 'igaba' ? 'PW IGABA' : 'PW HIMPAUDI';
+  if (region === 'custom') {
+    const trimmed = customTitle?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : `${base} `;
+  }
+  return `${base} ${region}`;
+}
+
+export function getSenderPresetShortLabel(presetId: SenderPresetId): string {
+  switch (presetId) {
+    case 'sju':
+      return 'SJU';
+    case 'himpaudi':
+      return 'HIMPAUDI';
+    case 'igaba':
+      return 'IGABA';
+    case 'sm':
+    default:
+      return 'SM';
+  }
+}
+
+export function getSenderPresetFullLabel(presetId: SenderPresetId): string {
+  switch (presetId) {
+    case 'sju':
+      return 'SJU';
+    case 'himpaudi':
+      return 'HIMPAUDI';
+    case 'igaba':
+      return 'IGABA';
+    case 'sm':
+    default:
+      return 'Suara Muhammadiyah';
+  }
+}
+
 export const SENDER_PRESETS: Record<SenderPresetId, SenderHeader> = {
   sm: {
     presetId: 'sm',
@@ -128,6 +181,24 @@ export const SENDER_PRESETS: Record<SenderPresetId, SenderHeader> = {
     title: 'PENERBIT SURYA JAYA UTOMO',
     address: 'Jl. Perbalan Rt 03 Rw 08 Gunung pati. Semarang',
     phone: '0822 3251 8345',
+    email: '',
+    logoDataUrl: null,
+  },
+  himpaudi: {
+    presetId: 'himpaudi',
+    regionOption: 'JATENG',
+    title: 'PW HIMPAUDI JATENG',
+    address: '',
+    phone: '0821 3853 0654',
+    email: '',
+    logoDataUrl: null,
+  },
+  igaba: {
+    presetId: 'igaba',
+    regionOption: 'JATENG',
+    title: 'PW IGABA JATENG',
+    address: '',
+    phone: '0813 2532 5615',
     email: '',
     logoDataUrl: null,
   },
@@ -231,7 +302,8 @@ export function createSampleResiList(): ResiItem[] {
   ];
 }
 
-export const SURAT_JALAN_SENDER_PRESETS: Record<SenderPresetId, SenderHeader> = {
+export const SURAT_JALAN_SENDER_PRESETS: Partial<Record<SenderPresetId, SenderHeader>> &
+  Record<'sm' | 'sju', SenderHeader> = {
   sm: {
     presetId: 'sm',
     title: 'SUARA MUHAMMADIYAH',

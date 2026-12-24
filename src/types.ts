@@ -1,6 +1,8 @@
 export type AppMode = 'resi' | 'surat_jalan';
 
-export type SenderPresetId = 'sm' | 'sju';
+export type SenderPresetId = 'sm' | 'sju' | 'himpaudi' | 'igaba';
+
+export type RegionOption = 'JATENG' | 'JABAR' | 'JATIM' | 'custom';
 
 export type KelompokColorId =
   | 'kelompok_a'
@@ -31,6 +33,7 @@ export interface ResiItem {
 
 export interface SenderHeader {
   presetId: SenderPresetId;
+  regionOption?: RegionOption;
   title: string;
   address: string;
   phone: string;

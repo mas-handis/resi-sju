@@ -35,6 +35,7 @@ import {
   createSampleSuratJalan,
   DEFAULT_SENDER_HEADER,
   getResiBottomRows,
+  getSenderPresetFullLabel,
   isResiFilled,
   paginateResiList,
   RESI_PER_PAGE,
@@ -739,7 +740,7 @@ export function App() {
 
   const filledCount = resiList.filter(isResiFilled).length;
   const activeSender = appMode === 'surat_jalan' ? sjSender : sender;
-  const senderLabel = activeSender.presetId === 'sju' ? 'SJU' : 'Suara Muhammadiyah';
+  const senderLabel = getSenderPresetFullLabel(activeSender.presetId);
 
   if (isDatabaseRoute) {
     return (

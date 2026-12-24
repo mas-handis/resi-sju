@@ -1,18 +1,25 @@
 import React, { useRef, useState } from 'react';
-import { Building2, Lock, Pencil, RotateCcw, Upload, X } from 'lucide-react';
-import { SENDER_PRESETS } from '../constants';
-import { SenderHeader, SenderPresetId } from '../types';
+import { Building2, Lock, MapPin, Pencil, RotateCcw, Upload, X } from 'lucide-react';
+import {
+  buildRegionalTitle,
+  isRegionalResiPreset,
+  REGION_OPTIONS,
+  SENDER_PRESETS,
+} from '../constants';
+import { RegionOption, SenderHeader, SenderPresetId } from '../types';
 import { SuaraMuhammadiyahLogo } from './SuaraMuhammadiyahLogo';
 
 interface SenderHeaderCardProps {
   sender: SenderHeader;
   onChange: (next: SenderHeader) => void;
-  presets?: Record<SenderPresetId, SenderHeader>;
+  presets?: Partial<Record<SenderPresetId, SenderHeader>>;
 }
 
 const PRESET_OPTIONS: { id: SenderPresetId; label: string; shortLabel: string }[] = [
   { id: 'sm', label: 'Suara Muhammadiyah', shortLabel: 'Suara Muhammadiyah' },
   { id: 'sju', label: 'Surya Jaya Utomo (SJU)', shortLabel: 'SJU' },
+  { id: 'himpaudi', label: 'HIMPAUDI', shortLabel: 'HIMPAUDI' },
+  { id: 'igaba', label: 'IGABA', shortLabel: 'IGABA' },
 ];
 
 export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
@@ -23,9 +30,29 @@ export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const availableOptions = PRESET_OPTIONS.filter((opt) => Boolean(presets[opt.id]));
+  const isRegional = isRegionalResiPreset(sender.presetId);
+  const activeRegion: RegionOption = sender.regionOption ?? 'JATENG';
+
   const handleSelectPreset = (presetId: SenderPresetId) => {
-    onChange({ ...presets[presetId] });
+    const preset = presets[presetId];
+    if (!preset) return;
+    onChange({ ...preset });
     setIsEditing(false);
+  };
+
+  const handleSelectRegion = (region: RegionOption) => {
+    const nextTitle =
+      region === 'custom'
+        ? activeRegion === 'custom'
+          ? sender.title
+          : buildRegionalTitle(sender.presetId, 'custom', '')
+        : buildRegionalTitle(sender.presetId, region);
+    onChange({
+      ...sender,
+      regionOption: region,
+      title: nextTitle,
+    });
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,7 +78,7 @@ export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
             Kop Pengirim
           </span>
           <span className="inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/25 dark:border-emerald-400/30 dark:text-emerald-200">
-            2 Opsi
+            {availableOptions.length} Opsi
           </span>
         </div>
         <button
@@ -73,14 +100,14 @@ export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
         </button>
       </div>
 
-      {/* 2-Option Kop Pengirim Switcher (SM vs SJU) */}
-      <div className="px-3.5 pt-3 pb-2 bg-emerald-50/60 border-b border-emerald-200/70 dark:bg-black/15 dark:border-white/10">
+      {/* Kop Pengirim Switcher */}
+      <div className="px-3.5 pt-3 pb-2 bg-emerald-50/60 border-b border-emerald-200/70 dark:bg-black/15 dark:border-white/10 space-y-2">
         <div
-          className="grid grid-cols-2 gap-1.5 rounded-full bg-white/80 p-1 border border-emerald-200/80 dark:bg-black/30 dark:border-white/10"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white/80 p-1 border border-emerald-200/80 dark:bg-black/30 dark:border-white/10"
           role="group"
           aria-label="Pilih Kop Pengirim"
         >
-          {PRESET_OPTIONS.map((opt) => {
+          {availableOptions.map((opt) => {
             const active = sender.presetId === opt.id;
             return (
               <button
@@ -99,6 +126,57 @@ export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
             );
           })}
         </div>
+
+        {/* Region Selector specifically for HIMPAUDI & IGABA */}
+        {isRegional && (
+          <div className="rounded-xl bg-white/85 dark:bg-black/25 border border-emerald-200/80 dark:border-white/10 p-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                <MapPin className="w-3 h-3" />
+                Daerah Pengirim
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                {activeRegion === 'custom' ? 'Ketik manual' : activeRegion}
+              </span>
+            </div>
+            <div
+              className="grid grid-cols-4 gap-1"
+              role="group"
+              aria-label="Pilih Daerah Lembaga"
+            >
+              {REGION_OPTIONS.map((reg) => {
+                const active = activeRegion === reg.id;
+                return (
+                  <button
+                    key={reg.id}
+                    type="button"
+                    onClick={() => handleSelectRegion(reg.id)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-all ${
+                      active
+                        ? 'bg-orange-500 text-white shadow-xs'
+                        : 'bg-emerald-50/80 text-slate-700 hover:bg-emerald-100 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/15'
+                    }`}
+                  >
+                    {reg.label}
+                  </button>
+                );
+              })}
+            </div>
+            {activeRegion === 'custom' && (
+              <input
+                type="text"
+                value={sender.title}
+                onChange={(e) => onChange({ ...sender, title: e.target.value })}
+                placeholder={
+                  sender.presetId === 'igaba'
+                    ? 'Contoh: PW IGABA DIY / PD IGABA ...'
+                    : 'Contoh: PW HIMPAUDI DIY / PD HIMPAUDI ...'
+                }
+                className="w-full rounded-lg border border-orange-300/80 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:border-orange-400/35 dark:bg-black/30 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            )}
+          </div>
+        )}
       </div>
 
       {!isEditing ? (
@@ -164,7 +242,10 @@ export const SenderHeaderCard: React.FC<SenderHeaderCardProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => onChange({ ...presets[sender.presetId] })}
+              onClick={() => {
+                const fallback = presets[sender.presetId] ?? presets.sm;
+                if (fallback) onChange({ ...fallback });
+              }}
               className="inline-flex items-center gap-1 text-xs font-medium text-orange-600 hover:text-orange-700 dark:text-orange-300 dark:hover:text-orange-200"
               title="Kembalikan ke default pilihan kop ini"
             >

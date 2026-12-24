@@ -1,4 +1,13 @@
 import { jsPDF } from 'jspdf';
+import { FRAGILE_STICKER_DATA_URL } from '../assets/fragileDataUrl';
+import {
+  DEFAULT_LOGO_HIMPAUDI_ASPECT_RATIO,
+  DEFAULT_LOGO_HIMPAUDI_DATA_URL,
+} from '../assets/logoHimpaudiDataUrl';
+import {
+  DEFAULT_LOGO_IGABA_ASPECT_RATIO,
+  DEFAULT_LOGO_IGABA_DATA_URL,
+} from '../assets/logoIgabaDataUrl';
 import {
   DEFAULT_LOGO_SJU_ASPECT_RATIO,
   DEFAULT_LOGO_SJU_DATA_URL,
@@ -14,6 +23,7 @@ import {
   getBottomRowHeightPx,
   getKelompokColor,
   getResiBottomRows,
+  isRegionalResiPreset,
   paginateResiList,
   RESI_PER_PAGE,
 } from '../constants';
@@ -24,7 +34,17 @@ import { buildTimestamp } from './dateTime';
 export { buildTimestamp };
 
 function getFilePrefix(presetId: SenderPresetId): string {
-  return presetId === 'sju' ? 'resi-sju-A4' : 'resi-suara-muhammadiyah-A4';
+  switch (presetId) {
+    case 'sju':
+      return 'resi-sju-A4';
+    case 'himpaudi':
+      return 'resi-himpaudi-A4';
+    case 'igaba':
+      return 'resi-igaba-A4';
+    case 'sm':
+    default:
+      return 'resi-suara-muhammadiyah-A4';
+  }
 }
 
 // Convert CSS pixels (96 DPI A4 = 794px) to mm and points
@@ -108,6 +128,20 @@ export async function resolveLogoForPdf(sender: SenderHeader): Promise<ResolvedL
         dataUrl: DEFAULT_LOGO_SJU_DATA_URL,
         format: 'JPEG',
         aspectRatio: DEFAULT_LOGO_SJU_ASPECT_RATIO,
+      };
+    }
+    if (sender.presetId === 'himpaudi') {
+      return {
+        dataUrl: DEFAULT_LOGO_HIMPAUDI_DATA_URL,
+        format: 'PNG',
+        aspectRatio: DEFAULT_LOGO_HIMPAUDI_ASPECT_RATIO,
+      };
+    }
+    if (sender.presetId === 'igaba') {
+      return {
+        dataUrl: DEFAULT_LOGO_IGABA_DATA_URL,
+        format: 'PNG',
+        aspectRatio: DEFAULT_LOGO_IGABA_ASPECT_RATIO,
       };
     }
     return {
@@ -711,15 +745,482 @@ function drawResiCardPdf(
   doc.rect(x, y, w, h, 'S');
 }
 
+let cachedFragilePng: string | null = null;
+
+async function loadFragilePngForPdf(): Promise<string | null> {
+  if (cachedFragilePng) return cachedFragilePng;
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 360;
+        canvas.height = 250;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        cachedFragilePng = canvas.toDataURL('image/png');
+        resolve(cachedFragilePng);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = FRAGILE_STICKER_DATA_URL;
+  });
+}
+
+function fitMultilineBlock(
+  doc: jsPDF,
+  fontName: string,
+  text: string,
+  style: 'normal' | 'bold',
+  maxW: number,
+  maxH: number,
+  minPt: number,
+  maxPt: number,
+  lineHeight: number
+): { lines: string[]; fontPt: number } {
+  doc.setFont(fontName, style);
+  let low = minPt;
+  let high = maxPt;
+  let bestPt = minPt;
+  let bestLines: string[] = doc.splitTextToSize(text, maxW) as string[];
+
+  while (low <= high) {
+    const mid = (low + high) / 2;
+    doc.setFontSize(mid);
+    const wrapped = doc.splitTextToSize(text, maxW) as string[];
+    const totalH = wrapped.length * (mid * PT_TO_MM * lineHeight);
+    if (totalH <= maxH) {
+      bestPt = mid;
+      bestLines = wrapped;
+      low = mid + 0.4;
+    } else {
+      high = mid - 0.4;
+    }
+    if (high - low < 0.35) break;
+  }
+
+  return { lines: bestLines, fontPt: bestPt };
+}
+
+function drawRegionalResiCardPdf(
+  doc: jsPDF,
+  fontName: string,
+  item: ResiItem,
+  sender: SenderHeader,
+  logo: ResolvedLogo,
+  fragilePng: string | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  const bottomRows = getResiBottomRows(item);
+  const hasAnyBottomContent = bottomRows.some(
+    (r) => r.namaBarang.trim().length > 0 || (r.useQty !== false && r.qty.trim().length > 0)
+  );
+  const rowCount = hasAnyBottomContent ? bottomRows.length : 0;
+  const rowHeightMm = rowCount > 0 ? getBottomRowHeightPx(rowCount) * PX_TO_MM : 0;
+  const bottomH = rowHeightMm * rowCount;
+  const upperH = h - bottomH;
+
+  const headerH = 24 * PX_TO_MM;
+  const leftW = w * 0.39;
+  const rightX = x + leftW;
+  const rightW = w - leftW;
+  const subRowH = (rowCount >= 3 ? 44 : 54) * PX_TO_MM;
+  const bodyY = y + headerH;
+  const subRowY = y + upperH - subRowH;
+  const recipientH = subRowY - bodyY;
+
+  // 1. Card White Background
+  doc.setFillColor(255, 255, 255);
+  doc.rect(x, y, w, h, 'F');
+
+  // 2. Bottom Color-Coded Rows Background (if filled)
+  const bottomY = y + upperH;
+  if (rowCount > 0) {
+    bottomRows.forEach((row, idx) => {
+      const colorCfg = getKelompokColor(row.colorId);
+      const [r, g, b] = colorCfg.rgb;
+      doc.setFillColor(r, g, b);
+      doc.rect(x, bottomY + idx * rowHeightMm, w, rowHeightMm, 'F');
+    });
+  }
+
+  // 3. Top Header Text: PENGIRIM : | KEPADA :
+  doc.setTextColor(0, 0, 0);
+  doc.setFont(fontName, 'bold');
+  drawCenteredLines(doc, ['PENGIRIM :'], x + leftW / 2, y + headerH / 2, 10.5, 1.1);
+  drawCenteredLines(doc, ['KEPADA :'], rightX + rightW / 2, y + headerH / 2, 10.5, 1.1);
+
+  // 4. Left Column: Logo + Title + Phone (fitted to fill box cleanly)
+  const titleText = sanitizePdfText(sender.title.trim());
+  const phoneText = sanitizePdfText(sender.phone.trim());
+  const titlePt = fitSingleLinePt(doc, fontName, titleText, 'bold', leftW - 12 * PX_TO_MM, 9, 19.5);
+  const phonePt = phoneText
+    ? fitSingleLinePt(doc, fontName, phoneText, 'bold', leftW - 12 * PX_TO_MM, 8.5, 15)
+    : 0;
+
+  const titleH = titlePt * PT_TO_MM * 1.12;
+  const phoneH = phoneText ? phonePt * PT_TO_MM * 1.15 : 0;
+  const blockGap = 1.5;
+  const availLeftH = upperH - headerH - 4;
+  const maxAllowedLogoH = Math.max(
+    10,
+    availLeftH - titleH - (phoneText ? blockGap * 2 + phoneH : blockGap)
+  );
+  const logoMaxH = Math.min(
+    (rowCount >= 3 ? 68 : rowCount === 2 ? 82 : 102) * PX_TO_MM,
+    maxAllowedLogoH
+  );
+  const logoMaxW = Math.min(leftW - 10 * PX_TO_MM, 190 * PX_TO_MM);
+  let logoW = logoMaxH * logo.aspectRatio;
+  let logoH = logoMaxH;
+  if (logoW > logoMaxW) {
+    logoW = logoMaxW;
+    logoH = logoMaxW / logo.aspectRatio;
+  }
+
+  const totalLeftContentH =
+    logoH + blockGap + titleH + (phoneText ? blockGap + phoneH : 0);
+  let curY = bodyY + Math.max(1.5, (upperH - headerH - totalLeftContentH) / 2);
+
+  doc.addImage(
+    logo.dataUrl,
+    logo.format,
+    x + (leftW - logoW) / 2,
+    curY,
+    logoW,
+    logoH,
+    undefined,
+    'FAST'
+  );
+  curY += logoH + blockGap;
+
+  if (sender.presetId === 'igaba') {
+    doc.setTextColor(27, 77, 46);
+  } else {
+    doc.setTextColor(0, 0, 0);
+  }
+  doc.setFont(fontName, 'bold');
+  drawCenteredLines(doc, [titleText], x + leftW / 2, curY + titleH / 2, titlePt, 1.1);
+  curY += titleH + blockGap;
+
+  if (phoneText) {
+    doc.setTextColor(0, 0, 0);
+    doc.setFont(fontName, 'bold');
+    drawCenteredLines(doc, [phoneText], x + leftW / 2, curY + phoneH / 2, phonePt, 1.1);
+  }
+
+  // 5. Right Column Top: Recipient Centered
+  const kepadaLines = item.kepada.split('\n');
+  const firstLine = sanitizePdfText(kepadaLines[0] ?? '');
+  const restLinesRaw = kepadaLines.slice(1).join('\n');
+  const hasKepada = item.kepada.trim().length > 0;
+  const hasNoHp = item.noHp.trim().length > 0;
+
+  if (hasKepada || hasNoHp) {
+    const padX = 8 * PX_TO_MM;
+    const padY = 5 * PX_TO_MM;
+    const availW = rightW - padX * 2;
+    const availH = recipientH - padY * 2;
+
+    let low = 6.5;
+    let high = 16;
+    let bestPt = 6.5;
+    let bestLayout: {
+      firstLines: string[];
+      restLines: string[];
+      noHpLines: string[];
+      firstPt: number;
+      basePt: number;
+      gapSmall: number;
+      gapPhone: number;
+      totalH: number;
+    } | null = null;
+
+    while (low <= high) {
+      const mid = (low + high) / 2;
+      const firstPt = mid * 1.12;
+      const gapSmall = Math.max(0.6, mid * PT_TO_MM * 0.14);
+      const gapPhone = Math.max(0.9, mid * PT_TO_MM * 0.2);
+
+      let fLines: string[] = [];
+      let rLines: string[] = [];
+      let pLines: string[] = [];
+
+      if (hasKepada) {
+        doc.setFont(fontName, 'bold');
+        doc.setFontSize(firstPt);
+        fLines = firstLine ? (doc.splitTextToSize(firstLine, availW) as string[]) : [];
+        if (restLinesRaw.length > 0) {
+          doc.setFontSize(mid);
+          rLines = doc.splitTextToSize(sanitizePdfText(restLinesRaw), availW) as string[];
+        }
+      }
+      if (hasNoHp) {
+        doc.setFont(fontName, 'bold');
+        doc.setFontSize(mid);
+        pLines = doc.splitTextToSize(sanitizePdfText(item.noHp.trim()), availW) as string[];
+      }
+
+      const fH = fLines.length * (firstPt * PT_TO_MM * 1.2);
+      const rH = rLines.length * (mid * PT_TO_MM * 1.22);
+      const pH = pLines.length * (mid * PT_TO_MM * 1.22);
+      const totalH =
+        fH +
+        (rLines.length > 0 ? gapSmall + rH : 0) +
+        (pLines.length > 0 ? (hasKepada ? gapPhone : 0) + pH : 0);
+
+      if (totalH <= availH) {
+        bestPt = mid;
+        bestLayout = {
+          firstLines: fLines,
+          restLines: rLines,
+          noHpLines: pLines,
+          firstPt,
+          basePt: mid,
+          gapSmall,
+          gapPhone,
+          totalH,
+        };
+        low = mid + 0.4;
+      } else {
+        high = mid - 0.4;
+      }
+      if (high - low < 0.35) break;
+    }
+
+    if (bestLayout) {
+      let textY = bodyY + padY + Math.max(0, (availH - bestLayout.totalH) / 2);
+      const centerX = rightX + rightW / 2;
+
+      if (bestLayout.firstLines.length > 0) {
+        doc.setFont(fontName, 'bold');
+        const lh = bestLayout.firstPt * PT_TO_MM * 1.2;
+        doc.setTextColor(0, 0, 0);
+        drawCenteredLines(
+          doc,
+          bestLayout.firstLines,
+          centerX,
+          textY + (bestLayout.firstLines.length * lh) / 2,
+          bestLayout.firstPt,
+          1.2
+        );
+        textY += bestLayout.firstLines.length * lh;
+      }
+
+      if (bestLayout.restLines.length > 0) {
+        textY += bestLayout.gapSmall;
+        doc.setFont(fontName, 'bold');
+        const lh = bestLayout.basePt * PT_TO_MM * 1.22;
+        doc.setTextColor(17, 24, 39);
+        drawCenteredLines(
+          doc,
+          bestLayout.restLines,
+          centerX,
+          textY + (bestLayout.restLines.length * lh) / 2,
+          bestLayout.basePt,
+          1.22
+        );
+        textY += bestLayout.restLines.length * lh;
+      }
+
+      if (bestLayout.noHpLines.length > 0) {
+        if (hasKepada) textY += bestLayout.gapPhone;
+        doc.setFont(fontName, 'bold');
+        const lh = bestLayout.basePt * PT_TO_MM * 1.22;
+        doc.setTextColor(0, 0, 0);
+        drawCenteredLines(
+          doc,
+          bestLayout.noHpLines,
+          centerX,
+          textY + (bestLayout.noHpLines.length * lh) / 2,
+          bestLayout.basePt,
+          1.22
+        );
+      }
+    } else {
+      doc.setFont(fontName, 'bold');
+      doc.setTextColor(0, 0, 0);
+      drawCenteredLines(doc, [firstLine], rightX + rightW / 2, bodyY + recipientH / 2, bestPt, 1.15);
+    }
+  }
+
+  // 6. Sub-row: FRAGILE | KOLI KE ... | DARI...
+  const fragileW = rightW * 0.36;
+  const koliColW = (rightW - fragileW) / 2;
+  const koliX = rightX + fragileW;
+  const dariX = koliX + koliColW;
+  const subHeaderH = 16 * PX_TO_MM;
+
+  if (fragilePng) {
+    const fPad = 1.0;
+    const maxFW = fragileW - fPad * 2;
+    const maxFH = subRowH - fPad * 2;
+    const fAspect = 360 / 250;
+    let fw = maxFH * fAspect;
+    let fh = maxFH;
+    if (fw > maxFW) {
+      fw = maxFW;
+      fh = maxFW / fAspect;
+    }
+    doc.addImage(
+      fragilePng,
+      'PNG',
+      rightX + (fragileW - fw) / 2,
+      subRowY + (subRowH - fh) / 2,
+      fw,
+      fh,
+      undefined,
+      'FAST'
+    );
+  }
+
+  doc.setTextColor(0, 0, 0);
+  doc.setFont(fontName, 'bold');
+  drawCenteredLines(doc, ['KOLI KE ...'], koliX + koliColW / 2, subRowY + subHeaderH / 2, 8, 1.1);
+  drawCenteredLines(doc, ['DARI...'], dariX + koliColW / 2, subRowY + subHeaderH / 2, 8, 1.1);
+
+  const subValCenterY = subRowY + subHeaderH + (subRowH - subHeaderH) / 2;
+  const maxSubValPt = Math.min(
+    14.5,
+    ((subRowH - subHeaderH) * 0.56) / (PT_TO_MM * CAP_HEIGHT_RATIO)
+  );
+  if (item.koliKe.trim()) {
+    const kt = sanitizePdfText(item.koliKe.trim());
+    const kPt = fitSingleLinePt(doc, fontName, kt, 'bold', koliColW - 4, 7.5, maxSubValPt);
+    drawCenteredLines(doc, [kt], koliX + koliColW / 2, subValCenterY, kPt, 1.0);
+  }
+  const dariTrimmed = item.dari.trim();
+  if (dariTrimmed) {
+    const koliMatch = dariTrimmed.match(/^(\d+)(?:\s*koli)?$/i);
+    const dt = sanitizePdfText(koliMatch ? `${koliMatch[1]} KOLI` : dariTrimmed);
+    const dPt = fitSingleLinePt(doc, fontName, dt, 'bold', koliColW - 4, 7.5, maxSubValPt);
+    drawCenteredLines(doc, [dt], dariX + koliColW / 2, subValCenterY, dPt, 1.0);
+  }
+
+  // 7. Bottom Color-Coded Rows (if filled)
+  if (rowCount > 0) {
+    const rightColW = 144 * PX_TO_MM;
+    const bLeftW = w - rightColW;
+    const bRightX = x + bLeftW;
+    const bRightCenterX = bRightX + rightColW / 2;
+    const qtyLabelPt = rowCount >= 3 ? 6 : rowCount === 2 ? 6.5 : 7;
+
+    bottomRows.forEach((row, idx) => {
+      const rowY = bottomY + idx * rowHeightMm;
+      const rowCenterY = rowY + rowHeightMm / 2;
+      const barangText = sanitizePdfText(row.namaBarang.trim().toUpperCase());
+      const useRowQty = row.useQty !== false;
+      const qtyText = useRowQty ? sanitizePdfText(row.qty.trim()) : '';
+
+      if (barangText) {
+        const bMaxPt = rowCount >= 3 ? 11.5 : rowCount === 2 ? 13.5 : 17;
+        const bMinPt = rowCount >= 3 ? 7 : 8;
+        const bBoxW = (useRowQty ? bLeftW : w) - 16 * PX_TO_MM;
+        const bBoxH = rowHeightMm - (rowCount >= 3 ? 4 : 8) * PX_TO_MM;
+        const fit = fitMultilineBlock(
+          doc,
+          fontName,
+          barangText,
+          'bold',
+          bBoxW,
+          bBoxH,
+          bMinPt,
+          bMaxPt,
+          1.12
+        );
+        doc.setTextColor(0, 0, 0);
+        doc.setFont(fontName, 'bold');
+        drawCenteredLines(
+          doc,
+          fit.lines,
+          useRowQty ? x + bLeftW / 2 : x + w / 2,
+          rowCenterY,
+          fit.fontPt,
+          1.12
+        );
+      }
+
+      if (useRowQty && qtyText) {
+        doc.setTextColor(0, 0, 0);
+        doc.setFont(fontName, 'bold');
+        const labelH = qtyLabelPt * PT_TO_MM * 1.1;
+        const qFit = fitMultilineBlock(
+          doc,
+          fontName,
+          qtyText,
+          'bold',
+          rightColW - 12 * PX_TO_MM,
+          rowHeightMm - labelH - 6 * PX_TO_MM,
+          7,
+          rowCount >= 3 ? 10 : rowCount === 2 ? 12 : 16,
+          1.05
+        );
+        const valH = qFit.lines.length * (qFit.fontPt * PT_TO_MM * 1.05);
+        const totalH = labelH + 0.6 + valH;
+        const startY = rowY + (rowHeightMm - totalH) / 2;
+        drawCenteredLines(doc, ['QTY'], bRightCenterX, startY + labelH / 2, qtyLabelPt, 1.05);
+        drawCenteredLines(
+          doc,
+          qFit.lines,
+          bRightCenterX,
+          startY + labelH + 0.6 + valH / 2,
+          qFit.fontPt,
+          1.05
+        );
+      }
+    });
+  }
+
+  // 8. Crisp Vector Borders
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(1 * PX_TO_MM);
+  doc.line(koliX, subRowY + subHeaderH, rightX + rightW, subRowY + subHeaderH);
+
+  doc.setLineWidth(1.5 * PX_TO_MM);
+  doc.line(x, bodyY, x + w, bodyY);
+  doc.line(rightX, y, rightX, y + upperH);
+  doc.line(rightX, subRowY, rightX + rightW, subRowY);
+  doc.line(koliX, subRowY, koliX, y + upperH);
+  doc.line(dariX, subRowY, dariX, y + upperH);
+
+  for (let idx = 0; idx < rowCount; idx += 1) {
+    const lineY = bottomY + idx * rowHeightMm;
+    doc.line(x, lineY, x + w, lineY);
+    if (bottomRows[idx]?.useQty !== false) {
+      doc.setLineWidth(2 * PX_TO_MM);
+      doc.line(x + (w - 144 * PX_TO_MM), lineY, x + (w - 144 * PX_TO_MM), lineY + rowHeightMm);
+      doc.setLineWidth(1.5 * PX_TO_MM);
+    }
+  }
+
+  doc.setLineWidth(2 * PX_TO_MM);
+  doc.rect(x, y, w, h, 'S');
+}
+
 export async function downloadA4Pdf(
   resiList: ResiItem[],
   sender: SenderHeader,
   showCutLines: boolean
 ): Promise<string> {
   const pages = paginateResiList(resiList);
-  const [logo, calibri] = await Promise.all([
+  const isRegional = isRegionalResiPreset(sender.presetId);
+  const [logo, calibri, fragilePng] = await Promise.all([
     resolveLogoForPdf(sender),
     loadCalibriFonts(),
+    isRegional ? loadFragilePngForPdf() : Promise.resolve(null),
   ]);
   const filename = `${getFilePrefix(sender.presetId)}-${buildTimestamp()}.pdf`;
 
@@ -766,7 +1267,22 @@ export async function downloadA4Pdf(
       const cardY = slotY + padTop;
       const cardH = slotH - padTop - padBottom;
 
-      drawResiCardPdf(pdf, fontName, item, sender, logo, marginX, cardY, cardW, cardH);
+      if (isRegional) {
+        drawRegionalResiCardPdf(
+          pdf,
+          fontName,
+          item,
+          sender,
+          logo,
+          fragilePng,
+          marginX,
+          cardY,
+          cardW,
+          cardH
+        );
+      } else {
+        drawResiCardPdf(pdf, fontName, item, sender, logo, marginX, cardY, cardW, cardH);
+      }
 
       if (showCutLines && !isLastSlot) {
         drawCutLine(pdf, marginX, cardW, slotY + slotH);

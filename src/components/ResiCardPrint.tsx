@@ -1,8 +1,10 @@
 import React, { useLayoutEffect, useRef } from 'react';
+import { FRAGILE_STICKER_DATA_URL } from '../assets/fragileDataUrl';
 import {
   getBottomRowHeightPx,
   getKelompokColor,
   getResiBottomRows,
+  isRegionalResiPreset,
 } from '../constants';
 import { ResiItem, SenderHeader } from '../types';
 import { SuaraMuhammadiyahLogo } from './SuaraMuhammadiyahLogo';
@@ -59,6 +61,15 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
   const kopTitleRef = useRef<HTMLDivElement | null>(null);
   const kopAddrRef = useRef<HTMLDivElement | null>(null);
   const kopContactRef = useRef<HTMLDivElement | null>(null);
+
+  // Refs for auto-fitting Regional (HIMPAUDI / IGABA) Pengirim & Koli boxes
+  const regionalLeftBoxRef = useRef<HTMLDivElement | null>(null);
+  const regionalTitleRef = useRef<HTMLDivElement | null>(null);
+  const regionalPhoneRef = useRef<HTMLDivElement | null>(null);
+  const regionalKoliBoxRef = useRef<HTMLDivElement | null>(null);
+  const regionalKoliTextRef = useRef<HTMLSpanElement | null>(null);
+  const regionalDariBoxRef = useRef<HTMLDivElement | null>(null);
+  const regionalDariTextRef = useRef<HTMLSpanElement | null>(null);
 
   // Refs for auto-fitting Kepada + Alamat + No HP to fill available space safely
   const kepadaBoxRef = useRef<HTMLDivElement | null>(null);
@@ -231,7 +242,76 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
     fitLineToWidth(kopContactRef.current, 9, 14);
   }, [sender.title, sender.address, sender.phone, sender.email, sender.presetId, sender.logoDataUrl]);
 
+  useLayoutEffect(() => {
+    const box = regionalLeftBoxRef.current;
+    if (!box) return;
+    const availW = box.clientWidth - 16;
+    if (availW <= 0) return;
+
+    const fitLineToWidth = (
+      el: HTMLDivElement | null,
+      minSize: number,
+      maxSize: number
+    ) => {
+      if (!el) return;
+      let low = minSize;
+      let high = maxSize;
+      let best = minSize;
+      while (low <= high) {
+        const mid = (low + high) / 2;
+        el.style.fontSize = `${mid}px`;
+        if (el.scrollWidth <= availW) {
+          best = mid;
+          low = mid + 0.5;
+        } else {
+          high = mid - 0.5;
+        }
+        if (high - low < 0.4) break;
+      }
+      el.style.fontSize = `${Math.floor(best * 10) / 10}px`;
+    };
+
+    fitLineToWidth(regionalTitleRef.current, 12, 26);
+    fitLineToWidth(regionalPhoneRef.current, 11, 20);
+  }, [sender.title, sender.phone, sender.presetId, bottomRows.length]);
+
+  useLayoutEffect(() => {
+    const fitSubCell = (
+      box: HTMLDivElement | null,
+      textEl: HTMLSpanElement | null
+    ) => {
+      if (!box || !textEl) return;
+      const availH = box.clientHeight - 8;
+      const availW = box.clientWidth - 8;
+      if (availH <= 0 || availW <= 0) return;
+
+      let low = 8;
+      let high = 20;
+      let best = 8;
+      while (low <= high) {
+        const mid = (low + high) / 2;
+        textEl.style.fontSize = `${mid}px`;
+        if (textEl.scrollHeight <= availH && textEl.scrollWidth <= availW) {
+          best = mid;
+          low = mid + 0.5;
+        } else {
+          high = mid - 0.5;
+        }
+        if (high - low < 0.4) break;
+      }
+      textEl.style.fontSize = `${Math.floor(best * 10) / 10}px`;
+    };
+
+    fitSubCell(regionalKoliBoxRef.current, regionalKoliTextRef.current);
+    fitSubCell(regionalDariBoxRef.current, regionalDariTextRef.current);
+  }, [item.koliKe, item.dari, sender.presetId, bottomRows.length]);
+
   const hasContactLine = Boolean(sender.phone || sender.email);
+  const isRegional = isRegionalResiPreset(sender.presetId);
+  const hasAnyBottomContent = bottomRows.some(
+    (r) => r.namaBarang.trim().length > 0 || (r.useQty !== false && r.qty.trim().length > 0)
+  );
+  const showBottomRows = !isRegional || !isExport || hasAnyBottomContent;
 
   return (
     <div
@@ -248,7 +328,370 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
         overflow: 'hidden',
       }}
     >
-      {/* Upper Main Body: Left ([DARI | Kop] + [KEPADA | Recipient]) & Right Corner ([KOLI KE] + [DARI]) */}
+      {isRegional ? (
+        /* Regional Lembaga Layout (HIMPAUDI / IGABA) */
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {/* Top Header Row: PENGIRIM : | KEPADA : */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              borderBottom: '1.5px solid #000000',
+              height: '24px',
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                width: '39%',
+                borderRight: '1.5px solid #000000',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '13.5px',
+                fontWeight: 900,
+                letterSpacing: '0.03em',
+              }}
+            >
+              PENGIRIM :
+            </div>
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '13.5px',
+                fontWeight: 900,
+                letterSpacing: '0.03em',
+              }}
+            >
+              KEPADA :
+            </div>
+          </div>
+
+          {/* Main 2-Column Body */}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'row',
+            }}
+          >
+            {/* Left Column: Logo + Lembaga Daerah + Phone */}
+            <div
+              ref={regionalLeftBoxRef}
+              style={{
+                width: '39%',
+                flexShrink: 0,
+                borderRight: '1.5px solid #000000',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '4px 8px',
+                textAlign: 'center',
+                boxSizing: 'border-box',
+                gap: '3px',
+                overflow: 'hidden',
+              }}
+            >
+              <SuaraMuhammadiyahLogo
+                presetId={sender.presetId}
+                logoDataUrl={sender.logoDataUrl}
+                height={bottomRows.length >= 3 ? 68 : bottomRows.length === 2 ? 82 : 102}
+                maxWidth={190}
+              />
+              <div
+                ref={regionalTitleRef}
+                style={{
+                  fontSize: '21px',
+                  fontWeight: 900,
+                  lineHeight: 1.12,
+                  color: sender.presetId === 'igaba' ? '#1B4D2E' : '#000000',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {sender.title}
+              </div>
+              {sender.phone && (
+                <div
+                  ref={regionalPhoneRef}
+                  style={{
+                    fontSize: '17px',
+                    fontWeight: 800,
+                    lineHeight: 1.15,
+                    color: '#000000',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {sender.phone}
+                </div>
+              )}
+              {sender.address && (
+                <div
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 600,
+                    lineHeight: 1.15,
+                    color: '#374151',
+                  }}
+                >
+                  {sender.address}
+                </div>
+              )}
+            </div>
+
+            {/* Right Column: Recipient Centered + Sub-Row (FRAGILE | KOLI KE | DARI) */}
+            <div
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              <div
+                ref={kepadaBoxRef}
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  padding: '6px 10px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                {hasKepada || hasNoHp ? (
+                  <div
+                    ref={kepadaContentRef}
+                    style={{
+                      width: '100%',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {hasKepada && (
+                      <>
+                        <div
+                          ref={firstLineRef}
+                          style={{
+                            fontSize: '18px',
+                            fontWeight: 800,
+                            lineHeight: 1.22,
+                            color: '#000000',
+                            wordBreak: 'break-word',
+                          }}
+                        >
+                          {firstLine}
+                        </div>
+                        {restLines.length > 0 && (
+                          <div
+                            ref={restLinesRef}
+                            style={{
+                              fontSize: '15px',
+                              fontWeight: 700,
+                              lineHeight: 1.25,
+                              color: '#111827',
+                              marginTop: '2px',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                            }}
+                          >
+                            {restLines}
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {hasNoHp && (
+                      <div
+                        ref={noHpRef}
+                        style={{
+                          fontSize: '15px',
+                          fontWeight: 800,
+                          lineHeight: 1.25,
+                          color: '#000000',
+                          marginTop: hasKepada ? '3px' : '0px',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {item.noHp.trim()}
+                      </div>
+                    )}
+                  </div>
+                ) : !isExport ? (
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      fontStyle: 'italic',
+                      color: '#94A3B8',
+                    }}
+                  >
+                    Nama penerima &amp; alamat lengkap...
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Sub-row: FRAGILE | KOLI KE ... | DARI... */}
+              <div
+                style={{
+                  height: bottomRows.length >= 3 ? '44px' : '54px',
+                  borderTop: '1.5px solid #000000',
+                  display: 'flex',
+                  flexDirection: 'row',
+                  flexShrink: 0,
+                }}
+              >
+                {/* FRAGILE sticker */}
+                <div
+                  style={{
+                    width: '36%',
+                    borderRight: '1.5px solid #000000',
+                    padding: '2px 4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxSizing: 'border-box',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <img
+                    src={FRAGILE_STICKER_DATA_URL}
+                    alt="FRAGILE"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                      display: 'block',
+                    }}
+                  />
+                </div>
+
+                {/* KOLI KE ... */}
+                <div
+                  style={{
+                    flex: 1,
+                    borderRight: '1.5px solid #000000',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  <div
+                    style={{
+                      borderBottom: '1px solid #000000',
+                      padding: '2px 4px',
+                      textAlign: 'center',
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      letterSpacing: '0.04em',
+                      flexShrink: 0,
+                    }}
+                  >
+                    KOLI KE ...
+                  </div>
+                  <div
+                    ref={regionalKoliBoxRef}
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '3px 4px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {item.koliKe.trim() ? (
+                      <span
+                        ref={regionalKoliTextRef}
+                        style={{
+                          fontSize: '18px',
+                          fontWeight: 900,
+                          lineHeight: 1,
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.koliKe}
+                      </span>
+                    ) : !isExport ? (
+                      <span style={{ fontSize: '16px', fontWeight: 700, color: '#CBD5E1' }}>
+                        —
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* DARI... */}
+                <div
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  <div
+                    style={{
+                      borderBottom: '1px solid #000000',
+                      padding: '2px 4px',
+                      textAlign: 'center',
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      letterSpacing: '0.04em',
+                      flexShrink: 0,
+                    }}
+                  >
+                    DARI...
+                  </div>
+                  <div
+                    ref={regionalDariBoxRef}
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '3px 4px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {dariTrimmed ? (
+                      <span
+                        ref={regionalDariTextRef}
+                        style={{
+                          fontSize: '17px',
+                          fontWeight: 900,
+                          lineHeight: 1,
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {koliMatch ? `${koliMatch[1]} KOLI` : dariTrimmed}
+                      </span>
+                    ) : !isExport ? (
+                      <span style={{ fontSize: '16px', fontWeight: 700, color: '#CBD5E1' }}>
+                        —
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Upper Main Body: Left ([DARI | Kop] + [KEPADA | Recipient]) & Right Corner ([KOLI KE] + [DARI]) */
       <div
         style={{
           flex: 1,
@@ -658,8 +1101,10 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
           </div>
         </div>
       </div>
+      )}
 
       {/* Bottom Rows: 1 to 3 stacked color-coded rows (Kelompok A/B/KB/Tanpa Kelompok) */}
+      {showBottomRows && (
       <div
         style={{
           display: 'flex',
@@ -744,6 +1189,7 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
               </div>
 
               {/* Corner QTY cell matching row color */}
+              {(!isRegional || useRowQty) && (
               <div
                 ref={(el) => {
                   qtyBoxRefs.current[idx] = el;
@@ -820,10 +1266,12 @@ export const ResiCardPrint: React.FC<ResiCardPrintProps> = React.memo(({
                   <span style={{ lineHeight: 1 }}>{'\u00A0'}</span>
                 )}
               </div>
+              )}
             </div>
           );
         })}
       </div>
+      )}
     </div>
   );
 });

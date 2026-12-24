@@ -21,6 +21,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { getSenderPresetFullLabel } from '../constants';
 import { AppMode, SavedRecipient, ShipmentActionType, ShipmentRecord } from '../types';
 import { ADMIN_USERNAME, loginAdmin, logoutAdmin } from '../utils/adminAuth';
 
@@ -774,7 +775,7 @@ export const CloudHubModal: React.FC<CloudHubModalProps> = ({
                             {rec.docType === 'surat_jalan' ? 'Surat Jalan' : 'Resi'}
                           </span>
                           <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">
-                            {rec.presetId === 'sju' ? 'SJU' : 'Suara Muhammadiyah'}
+                            {getSenderPresetFullLabel(rec.presetId)}
                           </span>
                           {rec.lastAction && (
                             <span className="rounded-full bg-emerald-500/15 dark:bg-emerald-500/25 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">

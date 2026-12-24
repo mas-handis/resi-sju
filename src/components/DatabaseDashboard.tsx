@@ -22,7 +22,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { getKelompokColor, getResiBottomRows } from '../constants';
+import {
+  getKelompokColor,
+  getResiBottomRows,
+  getSenderPresetFullLabel,
+  getSenderPresetShortLabel,
+} from '../constants';
 import {
   AppMode,
   ResiItem,
@@ -773,7 +778,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                                   {rec.docType === 'surat_jalan' ? 'Surat Jalan' : 'Resi'}
                                 </span>
                                 <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">
-                                  {rec.presetId === 'sju' ? 'SJU' : 'SM'}
+                                  {getSenderPresetShortLabel(rec.presetId)}
                                 </span>
                               </div>
                             </td>
@@ -1055,7 +1060,7 @@ export const DatabaseDashboard: React.FC<DatabaseDashboardProps> = ({
                 </h3>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                   {formatDateTime(detailRecord.createdAt)} •{' '}
-                  {detailRecord.presetId === 'sju' ? 'SJU' : 'Suara Muhammadiyah'} •{' '}
+                  {getSenderPresetFullLabel(detailRecord.presetId)} •{' '}
                   {ACTION_LABELS[detailRecord.lastAction ?? 'save']}
                 </p>
               </div>
